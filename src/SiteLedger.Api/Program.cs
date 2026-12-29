@@ -20,6 +20,7 @@ using SiteLedger.Api.Features.DailyLogs;
 using SiteLedger.Api.Features.Muster;
 using SiteLedger.Api.Features.Snags;
 using SiteLedger.Api.Features.Finance;
+using SiteLedger.Api.Features.Materials;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -121,6 +122,7 @@ if (app.Environment.IsDevelopment())
         await DemoDataSeeder.SeedAsync(app.Services);
         await DemoDataSeeder.SeedPhase2Async(app.Services);
         await DemoDataSeeder.SeedPhase3Async(app.Services);
+        await DemoDataSeeder.SeedPhase4Async(app.Services);
     }
 }
 
@@ -160,5 +162,8 @@ app.MapAdvanceAndBillEndpoints();
 app.MapExpenseEndpoints();
 app.MapClientBillingEndpoints();
 app.MapFinanceDashboardEndpoints();
+app.MapMaterialEndpoints();
+app.MapProcurementEndpoints();
+app.MapInventoryEndpoints();
 
 app.Run();

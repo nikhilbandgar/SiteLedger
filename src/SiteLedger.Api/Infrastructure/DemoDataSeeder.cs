@@ -106,6 +106,7 @@ public static class DemoDataSeeder
 
         await db.SaveChangesAsync(ct);
     }
+
     public static async Task SeedPhase2Async(IServiceProvider services, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -174,23 +175,23 @@ public static class DemoDataSeeder
             Lines =
             [
                 new WorkOrderLine
-            {
-                CompanyId = company.Id,
-                BoqItemId = boqRcc?.Id,
-                Description = "M25 RCC pouring & vibration labour + shuttering",
-                Unit = "Cu.M.",
-                Quantity = 600m,
-                AgreedRate = 1850m
-            },
-            new WorkOrderLine
-            {
-                CompanyId = company.Id,
-                BoqItemId = boqStl?.Id,
-                Description = "Fe550D steel cutting, bending, and tying",
-                Unit = "MT",
-                Quantity = 75m,
-                AgreedRate = 6800m
-            }
+                {
+                    CompanyId = company.Id,
+                    BoqItemId = boqRcc?.Id,
+                    Description = "M25 RCC pouring & vibration labour + shuttering",
+                    Unit = "Cu.M.",
+                    Quantity = 600m,
+                    AgreedRate = 1850m
+                },
+                new WorkOrderLine
+                {
+                    CompanyId = company.Id,
+                    BoqItemId = boqStl?.Id,
+                    Description = "Fe550D steel cutting, bending, and tying",
+                    Unit = "MT",
+                    Quantity = 75m,
+                    AgreedRate = 6800m
+                }
             ]
         };
 
@@ -215,52 +216,52 @@ public static class DemoDataSeeder
 
         var muster = new[]
         {
-        new LabourMusterEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
-            WorkDate = yesterday, Trade = LabourTrade.BarBender, SkillLevel = LabourSkillLevel.Skilled,
-            WorkerCount = 8, DailyWageRate = 950m, OvertimeHours = 4m, RecordedByUserId = eng.Id
-        },
-        new LabourMusterEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
-            WorkDate = yesterday, Trade = LabourTrade.Carpenter, SkillLevel = LabourSkillLevel.Skilled,
-            WorkerCount = 6, DailyWageRate = 900m, OvertimeHours = 0m, RecordedByUserId = eng.Id
-        },
-        new LabourMusterEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
-            WorkDate = yesterday, Trade = LabourTrade.Helper, SkillLevel = LabourSkillLevel.Unskilled,
-            WorkerCount = 12, DailyWageRate = 550m, OvertimeHours = 6m, RecordedByUserId = eng.Id
-        }
-    };
+            new LabourMusterEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+                WorkDate = yesterday, Trade = LabourTrade.BarBender, SkillLevel = LabourSkillLevel.Skilled,
+                WorkerCount = 8, DailyWageRate = 950m, OvertimeHours = 4m, RecordedByUserId = eng.Id
+            },
+            new LabourMusterEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+                WorkDate = yesterday, Trade = LabourTrade.Carpenter, SkillLevel = LabourSkillLevel.Skilled,
+                WorkerCount = 6, DailyWageRate = 900m, OvertimeHours = 0m, RecordedByUserId = eng.Id
+            },
+            new LabourMusterEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+                WorkDate = yesterday, Trade = LabourTrade.Helper, SkillLevel = LabourSkillLevel.Unskilled,
+                WorkerCount = 12, DailyWageRate = 550m, OvertimeHours = 6m, RecordedByUserId = eng.Id
+            }
+        };
 
         var snags = new[]
         {
-        new SnagItem
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-001",
-            Title = "Honeycombing on column C3",
-            Description = "Minor concrete honeycombing (~300mm patch) noticed after deshuttering at 1st floor podium.",
-            ZoneOrFloor = "Tower A — 1st Floor Podium",
-            Severity = SnagSeverity.High,
-            Status = SnagStatus.Assigned,
-            AssignedContractorId = rccContractor.Id,
-            TargetDate = today.AddDays(3),
-            RaisedByUserId = eng.Id
-        },
-        new SnagItem
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-002",
-            Title = "Missing guardrail near lift shaft",
-            Description = "Temporary safety barricade needed along east edge of lobby shaft before slab pour.",
-            ZoneOrFloor = "Tower A — 2nd Floor Core",
-            Severity = SnagSeverity.Critical,
-            Status = SnagStatus.Open,
-            TargetDate = today.AddDays(1),
-            RaisedByUserId = eng.Id
-        }
-    };
+            new SnagItem
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-001",
+                Title = "Honeycombing on column C3",
+                Description = "Minor concrete honeycombing (~300mm patch) noticed after deshuttering at 1st floor podium.",
+                ZoneOrFloor = "Tower A — 1st Floor Podium",
+                Severity = SnagSeverity.High,
+                Status = SnagStatus.Assigned,
+                AssignedContractorId = rccContractor.Id,
+                TargetDate = today.AddDays(3),
+                RaisedByUserId = eng.Id
+            },
+            new SnagItem
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-002",
+                Title = "Missing guardrail near lift shaft",
+                Description = "Temporary safety barricade needed along east edge of lobby shaft before slab pour.",
+                ZoneOrFloor = "Tower A — 2nd Floor Core",
+                Severity = SnagSeverity.Critical,
+                Status = SnagStatus.Open,
+                TargetDate = today.AddDays(1),
+                RaisedByUserId = eng.Id
+            }
+        };
 
         db.Contractors.AddRange(rccContractor, masonryContractor);
         db.WorkOrders.Add(workOrder);
@@ -270,6 +271,7 @@ public static class DemoDataSeeder
 
         await db.SaveChangesAsync(ct);
     }
+
     public static async Task SeedPhase3Async(IServiceProvider services, CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -470,70 +472,70 @@ public static class DemoDataSeeder
         // 6. Immutable Ledger Entries matching the above events
         var ledger = new[]
         {
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.AdvancePaid, Amount = 150000m, EntryDate = advance.PaidDate,
-            ReferenceType = "ContractorAdvance", ReferenceId = advance.Id, ReferenceNumber = advance.VoucherNumber,
-            Description = "Mobilization advance paid to Shree Ganesh RCC Works", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.RaBillCertified, Amount = 393000m, EntryDate = bill1.BillDate,
-            CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
-            Description = "Net certified payable on RA-THN-2026-001", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.RetentionHeld, Amount = 20000m, EntryDate = bill1.BillDate,
-            CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
-            Description = "5% retention withheld on RA-THN-2026-001", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.AdvanceRecovered, Amount = 50000m, EntryDate = bill1.BillDate,
-            CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
-            Description = "Advance recovered against RA-THN-2026-001", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.TdsWithheld, Amount = 4000m, EntryDate = bill1.BillDate,
-            CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
-            Description = "1% TDS withheld on RA-THN-2026-001", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
-            EntryType = LedgerEntryType.ContractorPaymentReleased, Amount = 250000m, EntryDate = payout1.PaidDate,
-            ReferenceType = "ContractorPayout", ReferenceId = payout1.Id, ReferenceNumber = payout1.VoucherNumber,
-            Description = "Payout tranche 1 for RA-THN-2026-001", RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id,
-            EntryType = LedgerEntryType.SiteExpenseApproved, Amount = 18500m, EntryDate = exp1.ExpenseDate,
-            CostHead = exp1.CostHead, ReferenceType = "SiteExpense", ReferenceId = exp1.Id, ReferenceNumber = exp1.ExpenseNumber,
-            Description = exp1.Description, RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id,
-            EntryType = LedgerEntryType.ClientInvoiceIssued, Amount = 1770000m, EntryDate = inv1.InvoiceDate,
-            ReferenceType = "ClientInvoice", ReferenceId = inv1.Id, ReferenceNumber = inv1.InvoiceNumber,
-            Description = inv1.MilestoneTitle, RecordedByUserId = accountant.Id
-        },
-        new LedgerEntry
-        {
-            CompanyId = company.Id, SiteId = siteA.Id,
-            EntryType = LedgerEntryType.ClientReceiptReceived, Amount = 1200000m, EntryDate = rcpt1.ReceivedDate,
-            ReferenceType = "ClientReceipt", ReferenceId = rcpt1.Id, ReferenceNumber = rcpt1.ReceiptNumber,
-            Description = "Partial NEFT receipt for INV-THN-2026-001", RecordedByUserId = accountant.Id
-        }
-    };
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.AdvancePaid, Amount = 150000m, EntryDate = advance.PaidDate,
+                ReferenceType = "ContractorAdvance", ReferenceId = advance.Id, ReferenceNumber = advance.VoucherNumber,
+                Description = "Mobilization advance paid to Shree Ganesh RCC Works", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.RaBillCertified, Amount = 393000m, EntryDate = bill1.BillDate,
+                CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
+                Description = "Net certified payable on RA-THN-2026-001", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.RetentionHeld, Amount = 20000m, EntryDate = bill1.BillDate,
+                CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
+                Description = "5% retention withheld on RA-THN-2026-001", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.AdvanceRecovered, Amount = 50000m, EntryDate = bill1.BillDate,
+                CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
+                Description = "Advance recovered against RA-THN-2026-001", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.TdsWithheld, Amount = 4000m, EntryDate = bill1.BillDate,
+                CostHead = "Contract Work", ReferenceType = "RaBill", ReferenceId = bill1.Id, ReferenceNumber = bill1.BillNumber,
+                Description = "1% TDS withheld on RA-THN-2026-001", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, ContractorId = contractor.Id,
+                EntryType = LedgerEntryType.ContractorPaymentReleased, Amount = 250000m, EntryDate = payout1.PaidDate,
+                ReferenceType = "ContractorPayout", ReferenceId = payout1.Id, ReferenceNumber = payout1.VoucherNumber,
+                Description = "Payout tranche 1 for RA-THN-2026-001", RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id,
+                EntryType = LedgerEntryType.SiteExpenseApproved, Amount = 18500m, EntryDate = exp1.ExpenseDate,
+                CostHead = exp1.CostHead, ReferenceType = "SiteExpense", ReferenceId = exp1.Id, ReferenceNumber = exp1.ExpenseNumber,
+                Description = exp1.Description, RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id,
+                EntryType = LedgerEntryType.ClientInvoiceIssued, Amount = 1770000m, EntryDate = inv1.InvoiceDate,
+                ReferenceType = "ClientInvoice", ReferenceId = inv1.Id, ReferenceNumber = inv1.InvoiceNumber,
+                Description = inv1.MilestoneTitle, RecordedByUserId = accountant.Id
+            },
+            new LedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id,
+                EntryType = LedgerEntryType.ClientReceiptReceived, Amount = 1200000m, EntryDate = rcpt1.ReceivedDate,
+                ReferenceType = "ClientReceipt", ReferenceId = rcpt1.Id, ReferenceNumber = rcpt1.ReceiptNumber,
+                Description = "Partial NEFT receipt for INV-THN-2026-001", RecordedByUserId = accountant.Id
+            }
+        };
 
         db.ContractorAdvances.Add(advance);
         db.RaBills.AddRange(bill1, bill2);
@@ -542,6 +544,255 @@ public static class DemoDataSeeder
         db.ClientInvoices.Add(inv1);
         db.ClientReceipts.Add(rcpt1);
         db.LedgerEntries.AddRange(ledger);
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    public static async Task SeedPhase4Async(IServiceProvider services, CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SiteLedgerDbContext>();
+
+        var company = await db.Companies.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.CompanyCode == "APEX-BUILD", ct);
+        if (company is null) return;
+
+        if (await db.Materials.IgnoreQueryFilters().AnyAsync(m => m.CompanyId == company.Id, ct))
+            return;
+
+        var siteA = await db.Sites.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.CompanyId == company.Id && s.SiteCode == "SITE-THN-01", ct);
+        var contractor = await db.Contractors.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.CompanyId == company.Id && c.ContractorCode == "CON-001", ct);
+        if (siteA is null || contractor is null) return;
+
+        var users = await db.Users.IgnoreQueryFilters()
+            .Where(u => u.CompanyId == company.Id)
+            .ToListAsync(ct);
+
+        var pm = users.FirstOrDefault(u => u.Role == UserRole.ProjectManager);
+        var eng = users.FirstOrDefault(u => u.Role == UserRole.SiteEngineer);
+        if (pm is null || eng is null) return;
+
+        var cement = new Material
+        {
+            CompanyId = company.Id,
+            MaterialCode = "MAT-CEM-OPC53",
+            Name = "OPC 53 Grade Cement (50kg Bag)",
+            Category = "Cement",
+            Unit = "Bags",
+            ReorderLevel = 100m,
+            StandardRate = 385m,
+            HsnCode = "25232910"
+        };
+        var steel = new Material
+        {
+            CompanyId = company.Id,
+            MaterialCode = "MAT-STL-FE550D",
+            Name = "TMT Steel Fe550D 12mm",
+            Category = "Steel",
+            Unit = "MT",
+            ReorderLevel = 5m,
+            StandardRate = 64500m,
+            HsnCode = "72142090"
+        };
+        var sand = new Material
+        {
+            CompanyId = company.Id,
+            MaterialCode = "MAT-SND-CRS",
+            Name = "M-Sand / Crushed River Sand",
+            Category = "Aggregates",
+            Unit = "Cu.M.",
+            ReorderLevel = 15m,
+            StandardRate = 1850m,
+            HsnCode = "25051019"
+        };
+        var aac = new Material
+        {
+            CompanyId = company.Id,
+            MaterialCode = "MAT-BLK-AAC150",
+            Name = "150mm AAC Blocks",
+            Category = "Masonry",
+            Unit = "Nos",
+            ReorderLevel = 500m,
+            StandardRate = 58m,
+            HsnCode = "68101190"
+        };
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // Submitted PR created by ENG-101 (ready for Maker-Checker testing)
+        var pr1 = new MaterialRequisition
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            RequisitionNumber = "PR-THN-2026-001",
+            RequestDate = today.AddDays(-2),
+            RequiredByDate = today.AddDays(4),
+            Purpose = "Upcoming 2nd floor slab pour & column starters",
+            Status = MaterialRequisitionStatus.Submitted,
+            RequestedByUserId = eng.Id,
+            SubmittedAtUtc = DateTime.UtcNow.AddDays(-2),
+            Lines =
+            [
+                new MaterialRequisitionLine { CompanyId = company.Id, MaterialId = cement.Id, RequestedQuantity = 250m, Notes = "Prefer fresh batch" },
+                new MaterialRequisitionLine { CompanyId = company.Id, MaterialId = sand.Id, RequestedQuantity = 20m }
+            ]
+        };
+
+        // Partially received PO (80 bags of cement still open; GST % is illustrative/configurable)
+        var poLineCement = new PurchaseOrderLine
+        {
+            CompanyId = company.Id,
+            MaterialId = cement.Id,
+            OrderedQuantity = 300m,
+            ReceivedQuantity = 220m,
+            UnitRate = 380m
+        };
+        var poLineSteel = new PurchaseOrderLine
+        {
+            CompanyId = company.Id,
+            MaterialId = steel.Id,
+            OrderedQuantity = 6m,
+            ReceivedQuantity = 6m,
+            UnitRate = 64000m
+        };
+
+        var subTotal = (300m * 380m) + (6m * 64000m); // 4,98,000
+        var gstAmount = Math.Round(subTotal * 18m / 100m, 2, MidpointRounding.AwayFromZero); // 89,640
+
+        var po1 = new PurchaseOrder
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            PoNumber = "PO-THN-2026-001",
+            OrderDate = today.AddDays(-18),
+            ExpectedDeliveryDate = today.AddDays(-12),
+            SupplierName = "Sahyadri BuildMart Thane",
+            SupplierPhone = "9822200010",
+            SupplierGstNumber = "27AADCS7788K1Z1",
+            GstPercent = 18.00m,
+            SubTotalAmount = subTotal,
+            GstAmount = gstAmount,
+            TotalAmount = subTotal + gstAmount,
+            Status = PurchaseOrderStatus.PartiallyReceived,
+            Notes = "Deliver in staggered batches as space permits",
+            CreatedByUserId = pm.Id,
+            IssuedAtUtc = DateTime.UtcNow.AddDays(-18),
+            Lines = [poLineCement, poLineSteel]
+        };
+
+        var grn1 = new GoodsReceiptNote
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            PurchaseOrderId = po1.Id,
+            GrnNumber = "GRN-THN-2026-001",
+            ReceivedDate = today.AddDays(-14),
+            SupplierName = po1.SupplierName,
+            ChallanNumber = "CH-8841",
+            VehicleNumber = "MH-04-DK-4412",
+            Remarks = "Batch 1 unloaded at Tower A store shed",
+            IdempotencyKey = "seed-grn-thn-001",
+            ReceivedByUserId = eng.Id,
+            Lines =
+            [
+                new GoodsReceiptLine { CompanyId = company.Id, PurchaseOrderLineId = poLineCement.Id, MaterialId = cement.Id, ReceivedQuantity = 220m, UnitRate = 380m, BatchOrLot = "OPC-W48" },
+                new GoodsReceiptLine { CompanyId = company.Id, PurchaseOrderLineId = poLineSteel.Id, MaterialId = steel.Id, ReceivedQuantity = 6m, UnitRate = 64000m, BatchOrLot = "STL-2026-A" }
+            ]
+        };
+
+        var con1 = new MaterialConsumption
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            MaterialId = cement.Id,
+            ContractorId = contractor.Id,
+            ConsumptionNumber = "CON-THN-2026-001",
+            ConsumptionDate = today.AddDays(-5),
+            Quantity = 145m,
+            WorkZoneOrFloor = "Tower A — 1st Floor Podium",
+            Purpose = "Column concreting & podium beam casting",
+            IdempotencyKey = "seed-con-thn-001",
+            RecordedByUserId = eng.Id
+        };
+        var con2 = new MaterialConsumption
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            MaterialId = steel.Id,
+            ContractorId = contractor.Id,
+            ConsumptionNumber = "CON-THN-2026-002",
+            ConsumptionDate = today.AddDays(-3),
+            Quantity = 0.500m,
+            WorkZoneOrFloor = "Tower A — 2nd Floor Columns",
+            Purpose = "Column starter reinforcement cages",
+            IdempotencyKey = "seed-con-thn-002",
+            RecordedByUserId = eng.Id
+        };
+
+        // Cement: 220 - 145 = 75 Bags (below 100 reorder threshold -> live low-stock alert)
+        // Steel:  6.0 - 0.5 = 5.5 MT (above 5.0 reorder threshold)
+        var balCement = new SiteStockBalance
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            MaterialId = cement.Id,
+            QuantityOnHand = 75m,
+            AverageUnitCost = 380m
+        };
+        var balSteel = new SiteStockBalance
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            MaterialId = steel.Id,
+            QuantityOnHand = 5.5m,
+            AverageUnitCost = 64000m
+        };
+
+        var ledger = new[]
+        {
+            new StockLedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, MaterialId = cement.Id,
+                MovementType = StockMovementType.GrnReceipt, QuantityDelta = 220m, BalanceAfter = 220m,
+                UnitCost = 380m, MovementDate = grn1.ReceivedDate, ReferenceType = "GoodsReceiptNote",
+                ReferenceId = grn1.Id, ReferenceNumber = grn1.GrnNumber, Remarks = "Challan CH-8841",
+                RecordedByUserId = eng.Id
+            },
+            new StockLedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, MaterialId = steel.Id,
+                MovementType = StockMovementType.GrnReceipt, QuantityDelta = 6m, BalanceAfter = 6m,
+                UnitCost = 64000m, MovementDate = grn1.ReceivedDate, ReferenceType = "GoodsReceiptNote",
+                ReferenceId = grn1.Id, ReferenceNumber = grn1.GrnNumber, Remarks = "Challan CH-8841",
+                RecordedByUserId = eng.Id
+            },
+            new StockLedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, MaterialId = cement.Id,
+                MovementType = StockMovementType.Consumption, QuantityDelta = -145m, BalanceAfter = 75m,
+                UnitCost = 380m, MovementDate = con1.ConsumptionDate, ReferenceType = "MaterialConsumption",
+                ReferenceId = con1.Id, ReferenceNumber = con1.ConsumptionNumber, Remarks = con1.Purpose,
+                RecordedByUserId = eng.Id
+            },
+            new StockLedgerEntry
+            {
+                CompanyId = company.Id, SiteId = siteA.Id, MaterialId = steel.Id,
+                MovementType = StockMovementType.Consumption, QuantityDelta = -0.500m, BalanceAfter = 5.5m,
+                UnitCost = 64000m, MovementDate = con2.ConsumptionDate, ReferenceType = "MaterialConsumption",
+                ReferenceId = con2.Id, ReferenceNumber = con2.ConsumptionNumber, Remarks = con2.Purpose,
+                RecordedByUserId = eng.Id
+            }
+        };
+
+        db.Materials.AddRange(cement, steel, sand, aac);
+        db.MaterialRequisitions.Add(pr1);
+        db.PurchaseOrders.Add(po1);
+        db.GoodsReceiptNotes.Add(grn1);
+        db.MaterialConsumptions.AddRange(con1, con2);
+        db.SiteStockBalances.AddRange(balCement, balSteel);
+        db.StockLedgerEntries.AddRange(ledger);
 
         await db.SaveChangesAsync(ct);
     }

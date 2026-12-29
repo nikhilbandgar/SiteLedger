@@ -152,3 +152,37 @@ public enum LedgerEntryType
     ClientInvoiceVoided = 11,
     ClientReceiptReceived = 12
 }
+public enum MaterialRequisitionStatus
+{
+    Draft = 0,
+    Submitted = 1,
+    Approved = 2,
+    Rejected = 3,
+    ConvertedToPo = 4
+}
+
+public enum PurchaseOrderStatus
+{
+    Draft = 0,
+    Issued = 1,
+    PartiallyReceived = 2,
+    Received = 3,
+    Cancelled = 4
+}
+
+public enum StockMovementType
+{
+    GrnReceipt = 1,
+    Consumption = 2,
+    TransferOut = 3,
+    TransferIn = 4,
+    AdjustmentIn = 5,
+    AdjustmentOut = 6
+}
+
+public enum StockTransferStatus
+{
+    Dispatched = 1,
+    Received = 2,
+    Cancelled = 3
+}
