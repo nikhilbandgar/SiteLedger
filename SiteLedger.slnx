@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SiteLedger.Api/SiteLedger.Api.csproj" />
+    <Project Path="src/SiteLedger.AppHost/SiteLedger.AppHost.csproj" />
+    <Project Path="src/SiteLedger.ServiceDefaults/SiteLedger.ServiceDefaults.csproj" />
+  </Folder>
+</Solution>

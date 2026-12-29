@@ -1,0 +1,143 @@
+using System.Security.Claims;
+using System.Text;
+using Amazon.Runtime;
+using Amazon.S3;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
+using SiteLedger.Api.Domain;
+using SiteLedger.Api.Features.Auth;
+using SiteLedger.Api.Features.Boq;
+using SiteLedger.Api.Features.Documents;
+using SiteLedger.Api.Features.Sites;
+using SiteLedger.Api.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+builder.Services.AddProblemDetails();
+
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+});
+
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services.AddScoped<ITenantContext, TenantContext>();
+builder.Services.AddScoped<SiteAccessService>();
+builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+
+var pgConn = builder.Configuration.GetConnectionString("siteledgerdb");
+builder.Services.AddDbContext<SiteLedgerDbContext>(options =>
+    options.UseNpgsql(pgConn));
+builder.EnrichNpgsqlDbContext<SiteLedgerDbContext>();
+
+var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
+builder.Services.Configure<JwtOptions>(jwtSection);
+builder.Services.AddSingleton<TokenService>();
+
+var jwtOptions = jwtSection.Get<JwtOptions>();
+if (jwtOptions is null || string.IsNullOrWhiteSpace(jwtOptions.SigningKey) || Encoding.UTF8.GetByteCount(jwtOptions.SigningKey) < 32)
+{
+    throw new InvalidOperationException("Jwt:SigningKey must be configured with at least 32 bytes.");
+}
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = "sub",
+            RoleClaimType = "role"
+        };
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(PolicyNames.OwnerOnly, p => p.RequireRole(nameof(UserRole.Owner)))
+    .AddPolicy(PolicyNames.Management, p => p.RequireRole(nameof(UserRole.Owner), nameof(UserRole.ProjectManager)))
+    .AddPolicy(PolicyNames.FinanceOrOwner, p => p.RequireRole(nameof(UserRole.Owner), nameof(UserRole.Accountant)))
+    .AddPolicy(PolicyNames.FieldWrite, p => p.RequireRole(
+        nameof(UserRole.Owner),
+        nameof(UserRole.ProjectManager),
+        nameof(UserRole.SiteEngineer),
+        nameof(UserRole.Accountant),
+        nameof(UserRole.Storekeeper)));
+
+builder.Services.Configure<S3Options>(builder.Configuration.GetSection(S3Options.SectionName));
+builder.Services.AddSingleton<IAmazonS3>(sp =>
+{
+    var opts = sp.GetRequiredService<IOptions<S3Options>>().Value;
+    var config = new AmazonS3Config
+    {
+        ServiceURL = opts.Endpoint,
+        AuthenticationRegion = opts.Region,
+        ForcePathStyle = true,
+        RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+        ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+    };
+    return new AmazonS3Client(opts.AccessKey, opts.SecretKey, config);
+});
+builder.Services.AddSingleton<IObjectStorageService, S3StorageService>();
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<SiteLedgerDbContext>();
+    await db.Database.MigrateAsync();
+
+    if (app.Configuration.GetValue<bool>("SeedDemo") || args.Contains("--seed-demo"))
+    {
+        await DemoDataSeeder.SeedAsync(app.Services);
+    }
+}
+
+app.UseAuthentication();
+
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true)
+    {
+        var companyRaw = context.User.FindFirstValue("company_id");
+        var userRaw = context.User.FindFirstValue("sub");
+        var roleRaw = context.User.FindFirstValue("role");
+
+        if (Guid.TryParse(companyRaw, out var companyId) &&
+            Guid.TryParse(userRaw, out var userId) &&
+            Enum.TryParse<UserRole>(roleRaw, out var role))
+        {
+            context.RequestServices.GetRequiredService<ITenantContext>().Set(companyId, userId, role);
+        }
+    }
+    await next();
+});
+
+app.UseAuthorization();
+
+app.MapDefaultEndpoints();
+app.MapAuthEndpoints();
+app.MapSiteEndpoints();
+app.MapBoqEndpoints();
+app.MapDocumentEndpoints();
+
+app.Run();
