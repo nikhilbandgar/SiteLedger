@@ -186,3 +186,8 @@ public enum StockTransferStatus
     Received = 2,
     Cancelled = 3
 }
+public enum AuditScope
+{
+    FinanceLedger = 1,
+    StockLedger = 2
+}

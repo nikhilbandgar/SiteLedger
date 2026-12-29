@@ -21,8 +21,26 @@ using SiteLedger.Api.Features.Muster;
 using SiteLedger.Api.Features.Snags;
 using SiteLedger.Api.Features.Finance;
 using SiteLedger.Api.Features.Materials;
+using QuestPDF.Infrastructure;
+using SiteLedger.Api.Features.Audit;
+using SiteLedger.Api.Features.Exports;
 
 var builder = WebApplication.CreateBuilder(args);
+
+QuestPDF.Settings.License = LicenseType.Community;
+
+const string corsPolicy = "SiteLedgerCors";
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5173", "http://127.0.0.1:5173"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(corsPolicy, policy =>
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .WithExposedHeaders("Content-Disposition"));
+});
 
 builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
@@ -107,6 +125,7 @@ builder.Services.AddSingleton<IObjectStorageService, S3StorageService>();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseCors(corsPolicy);
 
 if (app.Environment.IsDevelopment())
 {
@@ -165,5 +184,7 @@ app.MapFinanceDashboardEndpoints();
 app.MapMaterialEndpoints();
 app.MapProcurementEndpoints();
 app.MapInventoryEndpoints();
+app.MapExportEndpoints();
+app.MapAuditEndpoints();
 
 app.Run();
