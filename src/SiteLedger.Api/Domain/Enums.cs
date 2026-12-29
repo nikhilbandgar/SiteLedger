@@ -102,3 +102,53 @@ public enum SnagStatus
     Verified = 4,
     Reopened = 5
 }
+public enum PaymentMode
+{
+    BankTransfer = 1,
+    Upi = 2,
+    Cheque = 3,
+    Cash = 4
+}
+
+public enum RaBillStatus
+{
+    Draft = 0,
+    Submitted = 1,
+    Verified = 2,
+    Approved = 3,
+    PartiallyPaid = 4,
+    Paid = 5,
+    Rejected = 6
+}
+
+public enum ExpenseStatus
+{
+    PendingApproval = 1,
+    Approved = 2,
+    Rejected = 3,
+    Reversed = 4
+}
+
+public enum ClientInvoiceStatus
+{
+    Issued = 1,
+    PartiallyPaid = 2,
+    Paid = 3,
+    Voided = 4
+}
+
+public enum LedgerEntryType
+{
+    AdvancePaid = 1,
+    AdvanceRecovered = 2,
+    RaBillCertified = 3,
+    RetentionHeld = 4,
+    RetentionReleased = 5,
+    TdsWithheld = 6,
+    ContractorPaymentReleased = 7,
+    SiteExpenseApproved = 8,
+    ExpenseReversal = 9,
+    ClientInvoiceIssued = 10,
+    ClientInvoiceVoided = 11,
+    ClientReceiptReceived = 12
+}

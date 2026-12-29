@@ -171,6 +171,8 @@ public sealed partial class SiteLedgerDbContext(
             e.HasQueryFilter(FilterNames.SoftDelete, x => !x.IsDeleted);
         });
         ConfigurePhase2(modelBuilder);
+        ConfigurePhase3(modelBuilder);
     }
     partial void ConfigurePhase2(ModelBuilder modelBuilder);
+    partial void ConfigurePhase3(ModelBuilder modelBuilder);
 }

@@ -19,6 +19,7 @@ using SiteLedger.Api.Features.Contractors;
 using SiteLedger.Api.Features.DailyLogs;
 using SiteLedger.Api.Features.Muster;
 using SiteLedger.Api.Features.Snags;
+using SiteLedger.Api.Features.Finance;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -79,7 +80,12 @@ builder.Services.AddAuthorizationBuilder()
         nameof(UserRole.ProjectManager),
         nameof(UserRole.SiteEngineer),
         nameof(UserRole.Accountant),
-        nameof(UserRole.Storekeeper)));
+        nameof(UserRole.Storekeeper)))
+    .AddPolicy(PolicyNames.FinanceView, p => p.RequireRole(
+    nameof(UserRole.Owner),
+    nameof(UserRole.ProjectManager),
+    nameof(UserRole.Accountant)));
+
 
 builder.Services.Configure<S3Options>(builder.Configuration.GetSection(S3Options.SectionName));
 builder.Services.AddSingleton<IAmazonS3>(sp =>
@@ -114,6 +120,7 @@ if (app.Environment.IsDevelopment())
     {
         await DemoDataSeeder.SeedAsync(app.Services);
         await DemoDataSeeder.SeedPhase2Async(app.Services);
+        await DemoDataSeeder.SeedPhase3Async(app.Services);
     }
 }
 
@@ -149,5 +156,9 @@ app.MapWorkOrderEndpoints();
 app.MapDprEndpoints();
 app.MapLabourMusterEndpoints();
 app.MapSnagEndpoints();
+app.MapAdvanceAndBillEndpoints();
+app.MapExpenseEndpoints();
+app.MapClientBillingEndpoints();
+app.MapFinanceDashboardEndpoints();
 
 app.Run();
