@@ -15,6 +15,10 @@ using SiteLedger.Api.Features.Boq;
 using SiteLedger.Api.Features.Documents;
 using SiteLedger.Api.Features.Sites;
 using SiteLedger.Api.Infrastructure;
+using SiteLedger.Api.Features.Contractors;
+using SiteLedger.Api.Features.DailyLogs;
+using SiteLedger.Api.Features.Muster;
+using SiteLedger.Api.Features.Snags;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -109,6 +113,7 @@ if (app.Environment.IsDevelopment())
     if (app.Configuration.GetValue<bool>("SeedDemo") || args.Contains("--seed-demo"))
     {
         await DemoDataSeeder.SeedAsync(app.Services);
+        await DemoDataSeeder.SeedPhase2Async(app.Services);
     }
 }
 
@@ -139,5 +144,10 @@ app.MapAuthEndpoints();
 app.MapSiteEndpoints();
 app.MapBoqEndpoints();
 app.MapDocumentEndpoints();
+app.MapContractorEndpoints();
+app.MapWorkOrderEndpoints();
+app.MapDprEndpoints();
+app.MapLabourMusterEndpoints();
+app.MapSnagEndpoints();
 
 app.Run();

@@ -106,4 +106,168 @@ public static class DemoDataSeeder
 
         await db.SaveChangesAsync(ct);
     }
+    public static async Task SeedPhase2Async(IServiceProvider services, CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SiteLedgerDbContext>();
+
+        var company = await db.Companies.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.CompanyCode == "APEX-BUILD", ct);
+        if (company is null) return;
+
+        if (await db.Contractors.IgnoreQueryFilters().AnyAsync(c => c.CompanyId == company.Id, ct))
+            return;
+
+        var siteA = await db.Sites.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.CompanyId == company.Id && s.SiteCode == "SITE-THN-01", ct);
+        if (siteA is null) return;
+
+        var users = await db.Users.IgnoreQueryFilters()
+            .Where(u => u.CompanyId == company.Id)
+            .ToListAsync(ct);
+
+        var pm = users.FirstOrDefault(u => u.Role == UserRole.ProjectManager);
+        var eng = users.FirstOrDefault(u => u.Role == UserRole.SiteEngineer);
+        if (pm is null || eng is null) return;
+
+        var boqRcc = await db.BoqItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(b => b.CompanyId == company.Id && b.SiteId == siteA.Id && b.ItemCode == "RCC-01", ct);
+        var boqStl = await db.BoqItems.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(b => b.CompanyId == company.Id && b.SiteId == siteA.Id && b.ItemCode == "STL-01", ct);
+
+        var rccContractor = new Contractor
+        {
+            CompanyId = company.Id,
+            ContractorCode = "CON-001",
+            Name = "Shree Ganesh RCC Works",
+            TradeSpecialty = "RCC & Shuttering",
+            ContactPerson = "Mahesh Pawar",
+            Phone = "9821100001",
+            TaxRegistrationNumber = "27AABCS1234D1Z2",
+            PanNumber = "AABCS1234D",
+            Address = "Wagle Estate, Thane West"
+        };
+
+        var masonryContractor = new Contractor
+        {
+            CompanyId = company.Id,
+            ContractorCode = "CON-002",
+            Name = "Omkar Masonry & Plastering",
+            TradeSpecialty = "AAC Blockwork & Plaster",
+            ContactPerson = "Suresh Shinde",
+            Phone = "9821100002",
+            Address = "Kalyan West, Maharashtra"
+        };
+
+        var workOrder = new WorkOrder
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            ContractorId = rccContractor.Id,
+            WorkOrderNumber = "WO-THN-2026-001",
+            ScopeSummary = "Tower A plinth to 4th slab RCC casting, shuttering, and TMT steel binding",
+            Status = WorkOrderStatus.Active,
+            RetentionPercent = 5.00m,
+            StartDate = new DateOnly(2026, 9, 10),
+            TargetEndDate = new DateOnly(2027, 4, 30),
+            CreatedByUserId = pm.Id,
+            Lines =
+            [
+                new WorkOrderLine
+            {
+                CompanyId = company.Id,
+                BoqItemId = boqRcc?.Id,
+                Description = "M25 RCC pouring & vibration labour + shuttering",
+                Unit = "Cu.M.",
+                Quantity = 600m,
+                AgreedRate = 1850m
+            },
+            new WorkOrderLine
+            {
+                CompanyId = company.Id,
+                BoqItemId = boqStl?.Id,
+                Description = "Fe550D steel cutting, bending, and tying",
+                Unit = "MT",
+                Quantity = 75m,
+                AgreedRate = 6800m
+            }
+            ]
+        };
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var yesterday = today.AddDays(-1);
+
+        var dpr = new DailyProgressReport
+        {
+            CompanyId = company.Id,
+            SiteId = siteA.Id,
+            ReportDate = yesterday,
+            Weather = WeatherCondition.Clear,
+            ZoneOrFloor = "Tower A — 2nd Floor Slab",
+            WorkSummary = "Completed beam bottom shuttering for grids A1-C4 and started reinforcement placement.",
+            ProgressPercentDelta = 1.50m,
+            MachineryNotes = "1 Tower crane (7 hrs), 2 needle vibrators standby",
+            BlockersOrDelays = "Bar bender batch arrived 45 mins late",
+            Status = DprStatus.Submitted,
+            CreatedByUserId = eng.Id,
+            SubmittedAtUtc = DateTime.UtcNow.AddHours(-12)
+        };
+
+        var muster = new[]
+        {
+        new LabourMusterEntry
+        {
+            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+            WorkDate = yesterday, Trade = LabourTrade.BarBender, SkillLevel = LabourSkillLevel.Skilled,
+            WorkerCount = 8, DailyWageRate = 950m, OvertimeHours = 4m, RecordedByUserId = eng.Id
+        },
+        new LabourMusterEntry
+        {
+            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+            WorkDate = yesterday, Trade = LabourTrade.Carpenter, SkillLevel = LabourSkillLevel.Skilled,
+            WorkerCount = 6, DailyWageRate = 900m, OvertimeHours = 0m, RecordedByUserId = eng.Id
+        },
+        new LabourMusterEntry
+        {
+            CompanyId = company.Id, SiteId = siteA.Id, ContractorId = rccContractor.Id,
+            WorkDate = yesterday, Trade = LabourTrade.Helper, SkillLevel = LabourSkillLevel.Unskilled,
+            WorkerCount = 12, DailyWageRate = 550m, OvertimeHours = 6m, RecordedByUserId = eng.Id
+        }
+    };
+
+        var snags = new[]
+        {
+        new SnagItem
+        {
+            CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-001",
+            Title = "Honeycombing on column C3",
+            Description = "Minor concrete honeycombing (~300mm patch) noticed after deshuttering at 1st floor podium.",
+            ZoneOrFloor = "Tower A — 1st Floor Podium",
+            Severity = SnagSeverity.High,
+            Status = SnagStatus.Assigned,
+            AssignedContractorId = rccContractor.Id,
+            TargetDate = today.AddDays(3),
+            RaisedByUserId = eng.Id
+        },
+        new SnagItem
+        {
+            CompanyId = company.Id, SiteId = siteA.Id, SnagNumber = "SNG-002",
+            Title = "Missing guardrail near lift shaft",
+            Description = "Temporary safety barricade needed along east edge of lobby shaft before slab pour.",
+            ZoneOrFloor = "Tower A — 2nd Floor Core",
+            Severity = SnagSeverity.Critical,
+            Status = SnagStatus.Open,
+            TargetDate = today.AddDays(1),
+            RaisedByUserId = eng.Id
+        }
+    };
+
+        db.Contractors.AddRange(rccContractor, masonryContractor);
+        db.WorkOrders.Add(workOrder);
+        db.DailyProgressReports.Add(dpr);
+        db.LabourMusterEntries.AddRange(muster);
+        db.SnagItems.AddRange(snags);
+
+        await db.SaveChangesAsync(ct);
+    }
 }

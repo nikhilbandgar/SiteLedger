@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SiteLedger.Api.Infrastructure;
 
-public sealed class SiteLedgerDbContext(
+public sealed partial class SiteLedgerDbContext(
     DbContextOptions<SiteLedgerDbContext> options,
     ITenantContext tenantContext) : DbContext(options)
 {
@@ -170,5 +170,7 @@ public sealed class SiteLedgerDbContext(
             e.HasQueryFilter(FilterNames.Tenant, x => x.CompanyId == CurrentCompanyId);
             e.HasQueryFilter(FilterNames.SoftDelete, x => !x.IsDeleted);
         });
+        ConfigurePhase2(modelBuilder);
     }
+    partial void ConfigurePhase2(ModelBuilder modelBuilder);
 }

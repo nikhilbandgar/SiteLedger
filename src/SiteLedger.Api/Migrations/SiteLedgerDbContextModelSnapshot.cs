@@ -239,6 +239,251 @@ namespace SiteLedger.Api.Migrations
                     b.ToTable("company_settings", (string)null);
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.Contractor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactPerson")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ContractorCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("PanNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("TaxRegistrationNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("TradeSpecialty")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "ContractorCode")
+                        .IsUnique();
+
+                    b.ToTable("contractors", (string)null);
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.DailyProgressReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BlockersOrDelays")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MachineryNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("ProgressPercentDelta")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateOnly>("ReportDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VerifiedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Weather")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("WorkSummary")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("ZoneOrFloor")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("CompanyId", "SiteId", "ReportDate")
+                        .IsUnique();
+
+                    b.ToTable("daily_progress_reports", (string)null);
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.DprAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AttachedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DprId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SiteDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteDocumentId");
+
+                    b.HasIndex("DprId", "SiteDocumentId")
+                        .IsUnique();
+
+                    b.ToTable("dpr_attachments", (string)null);
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.LabourMusterEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContractorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DailyWageRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("OvertimeHours")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
+                    b.Property<Guid>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SkillLevel")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Trade")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("WorkerCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractorId");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("CompanyId", "SiteId", "ContractorId", "WorkDate", "Trade", "SkillLevel")
+                        .IsUnique();
+
+                    b.ToTable("labour_muster_entries", (string)null);
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -428,6 +673,105 @@ namespace SiteLedger.Api.Migrations
                     b.ToTable("site_documents", (string)null);
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.SnagItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AfterDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedContractorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BeforeDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("RaisedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RectifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SnagNumber")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VerifiedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ZoneOrFloor")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AfterDocumentId");
+
+                    b.HasIndex("AssignedContractorId");
+
+                    b.HasIndex("BeforeDocumentId");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("CompanyId", "SiteId", "SnagNumber")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "SiteId", "Status");
+
+                    b.ToTable("snag_items", (string)null);
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.UserSiteAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -467,6 +811,123 @@ namespace SiteLedger.Api.Migrations
                     b.ToTable("user_site_assignments", (string)null);
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.WorkOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ContractorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("RetentionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("ScopeSummary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateOnly?>("TargetEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WorkOrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractorId");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("CompanyId", "WorkOrderNumber")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "SiteId", "ContractorId");
+
+                    b.ToTable("work_orders", (string)null);
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.WorkOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AgreedRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("BoqItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("WorkOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoqItemId");
+
+                    b.HasIndex("WorkOrderId");
+
+                    b.ToTable("work_order_lines", (string)null);
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.AppUser", b =>
                 {
                     b.HasOne("SiteLedger.Api.Domain.Company", "Company")
@@ -500,6 +961,55 @@ namespace SiteLedger.Api.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.DailyProgressReport", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.DprAttachment", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.DailyProgressReport", "Dpr")
+                        .WithMany("Attachments")
+                        .HasForeignKey("DprId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SiteLedger.Api.Domain.SiteDocument", "SiteDocument")
+                        .WithMany()
+                        .HasForeignKey("SiteDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Dpr");
+
+                    b.Navigation("SiteDocument");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.LabourMusterEntry", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.Contractor", "Contractor")
+                        .WithMany()
+                        .HasForeignKey("ContractorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SiteLedger.Api.Domain.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Contractor");
+
+                    b.Navigation("Site");
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.RefreshToken", b =>
                 {
                     b.HasOne("SiteLedger.Api.Domain.AppUser", "User")
@@ -518,6 +1028,38 @@ namespace SiteLedger.Api.Migrations
                         .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.SnagItem", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.SiteDocument", "AfterDocument")
+                        .WithMany()
+                        .HasForeignKey("AfterDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SiteLedger.Api.Domain.Contractor", "AssignedContractor")
+                        .WithMany()
+                        .HasForeignKey("AssignedContractorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SiteLedger.Api.Domain.SiteDocument", "BeforeDocument")
+                        .WithMany()
+                        .HasForeignKey("BeforeDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SiteLedger.Api.Domain.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AfterDocument");
+
+                    b.Navigation("AssignedContractor");
+
+                    b.Navigation("BeforeDocument");
 
                     b.Navigation("Site");
                 });
@@ -541,6 +1083,43 @@ namespace SiteLedger.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.WorkOrder", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.Contractor", "Contractor")
+                        .WithMany("WorkOrders")
+                        .HasForeignKey("ContractorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SiteLedger.Api.Domain.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contractor");
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.WorkOrderLine", b =>
+                {
+                    b.HasOne("SiteLedger.Api.Domain.BoqItem", "BoqItem")
+                        .WithMany()
+                        .HasForeignKey("BoqItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SiteLedger.Api.Domain.WorkOrder", "WorkOrder")
+                        .WithMany("Lines")
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BoqItem");
+
+                    b.Navigation("WorkOrder");
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.AppUser", b =>
                 {
                     b.Navigation("SiteAssignments");
@@ -551,6 +1130,16 @@ namespace SiteLedger.Api.Migrations
                     b.Navigation("Settings");
                 });
 
+            modelBuilder.Entity("SiteLedger.Api.Domain.Contractor", b =>
+                {
+                    b.Navigation("WorkOrders");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.DailyProgressReport", b =>
+                {
+                    b.Navigation("Attachments");
+                });
+
             modelBuilder.Entity("SiteLedger.Api.Domain.Site", b =>
                 {
                     b.Navigation("BoqItems");
@@ -558,6 +1147,11 @@ namespace SiteLedger.Api.Migrations
                     b.Navigation("Documents");
 
                     b.Navigation("UserAssignments");
+                });
+
+            modelBuilder.Entity("SiteLedger.Api.Domain.WorkOrder", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }
