@@ -1,0 +1,129 @@
+import { useState, type ReactNode } from 'react';
+import {
+  Building2,
+  ClipboardList,
+  FileSpreadsheet,
+  HardHat,
+  IndianRupee,
+  LogOut,
+  Menu,
+  Package,
+  ShieldCheck,
+  X
+} from 'lucide-react';
+import { useAuth } from '../AuthContext';
+import { statusBadgeClass } from '../format';
+
+export type NavTab = 'finance' | 'operations' | 'inventory' | 'boq' | 'audit';
+
+interface LayoutProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  canViewFinance: boolean;
+  children: ReactNode;
+}
+
+export function Layout({ activeTab, onSelectTab, canViewFinance, children }: LayoutProps) {
+  const { session, sites, selectedSiteId, selectedSite, setSelectedSiteId, logout } = useAuth();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const items: { id: NavTab; label: string; icon: ReactNode; show: boolean }[] = [
+    { id: 'finance', label: 'Finance & Billing', icon: <IndianRupee size={17} />, show: canViewFinance },
+    { id: 'operations', label: 'Field Operations', icon: <ClipboardList size={17} />, show: true },
+    { id: 'inventory', label: 'Materials & Stock', icon: <Package size={17} />, show: true },
+    { id: 'boq', label: 'BOQ & Documents', icon: <FileSpreadsheet size={17} />, show: true },
+    { id: 'audit', label: 'Audit & Integrity', icon: <ShieldCheck size={17} />, show: canViewFinance }
+  ];
+
+  return (
+    <div className="app-shell">
+      {drawerOpen && <div className="sidebar-overlay" onClick={() => setDrawerOpen(false)} />}
+
+      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <HardHat size={22} />
+          <span>SiteLedger</span>
+          <button
+            type="button"
+            className="btn btn-sm mobile-menu-btn"
+            style={{ marginLeft: 'auto', background: 'transparent', color: '#fff', borderColor: 'rgba(255,255,255,0.25)' }}
+            onClick={() => setDrawerOpen(false)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="sidebar-company">
+          {session?.company.name} ({session?.company.companyCode})
+        </div>
+
+        <nav className="nav-list">
+          {items.filter((i) => i.show).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-btn ${activeTab === item.id ? 'active' : ''}`}
+              onClick={() => {
+                onSelectTab(item.id);
+                setDrawerOpen(false);
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="user-card">
+            <strong>{session?.user.fullName}</strong>
+            <span>{session?.user.employeeCode} · {session?.user.role}</span>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            style={{ width: '100%', background: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.2)', color: '#fff' }}
+            onClick={() => void logout()}
+          >
+            <LogOut size={15} />
+            Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <div className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="btn mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={17} />
+            </button>
+            <Building2 size={17} color="#1e3a5f" />
+            <select
+              className="select"
+              style={{ minWidth: 240, width: 'auto', fontWeight: 600 }}
+              value={selectedSiteId ?? ''}
+              onChange={(e) => setSelectedSiteId(e.target.value)}
+            >
+              {sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.siteCode} — {s.name}
+                </option>
+              ))}
+            </select>
+            {selectedSite && <span className={statusBadgeClass(selectedSite.status)}>{selectedSite.status}</span>}
+          </div>
+
+          <div className="topbar-right">
+            <span className="badge badge-info">{session?.user.role}</span>
+          </div>
+        </header>
+
+        <main className="page-content">{children}</main>
+      </div>
+    </div>
+  );
+}
