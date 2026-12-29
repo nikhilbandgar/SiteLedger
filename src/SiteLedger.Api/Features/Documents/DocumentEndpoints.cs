@@ -1,4 +1,6 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using SiteLedger.Api.Domain;
 using SiteLedger.Api.Infrastructure;
@@ -24,14 +26,168 @@ public static partial class DocumentEndpoints
         "image/webp"
     };
 
+    private static readonly HttpClient StorageUploadClient = new(new SocketsHttpHandler
+    {
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+    })
+    {
+        Timeout = TimeSpan.FromMinutes(5)
+    };
+
     [GeneratedRegex(@"[^a-zA-Z0-9._-]+")]
     private static partial Regex UnsafeFileNameChars();
+
+    private static async Task AssignNextDrawingRevisionAsync(
+        SiteLedgerDbContext db, SiteDocument doc, CancellationToken ct)
+    {
+        if (doc.Category != DocumentCategory.Drawing || doc.DrawingCode is null)
+            return;
+
+        var priorDrawings = await db.SiteDocuments
+            .Where(d =>
+                d.SiteId == doc.SiteId &&
+                d.Id != doc.Id &&
+                d.DrawingCode == doc.DrawingCode &&
+                d.UploadStatus == DocumentUploadStatus.Uploaded)
+            .ToListAsync(ct);
+
+        var nextRevision = priorDrawings.Count == 0
+            ? 1
+            : priorDrawings.Max(d => d.RevisionNumber ?? 0) + 1;
+
+        foreach (var old in priorDrawings.Where(d => d.RevisionStatus == DrawingRevisionStatus.Current))
+            old.RevisionStatus = DrawingRevisionStatus.Superseded;
+
+        doc.RevisionNumber = nextRevision;
+        doc.RevisionStatus = DrawingRevisionStatus.Current;
+    }
 
     public static IEndpointRouteBuilder MapDocumentEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/sites/{siteId:guid}/documents")
             .WithTags("Site Documents")
             .RequireAuthorization();
+
+        // Direct server-side upload: avoids browser-to-RustFS CORS preflights and orphaned PendingUpload rows
+        group.MapPost("/upload", async (
+            Guid siteId,
+            HttpContext httpContext,
+            ITenantContext tenant,
+            SiteLedgerDbContext db,
+            SiteAccessService access,
+            IObjectStorageService storage,
+            CancellationToken ct) =>
+        {
+            if (!await access.CanAccessSiteAsync(siteId, ct))
+                return Results.NotFound();
+
+            var maxBody = httpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
+            if (maxBody is { IsReadOnly: false })
+                maxBody.MaxRequestBodySize = MaxFileSizeBytes + (5L * 1024 * 1024);
+
+            IFormCollection form;
+            try
+            {
+                form = await httpContext.Request.ReadFormAsync(ct);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+            {
+                return Results.BadRequest(new { error = "Invalid multipart upload request or file exceeds the 50 MB limit." });
+            }
+
+            var file = form.Files.GetFile("file");
+            if (file is null || file.Length <= 0)
+                return Results.BadRequest(new { error = "A non-empty file is required." });
+
+            if (file.Length > MaxFileSizeBytes)
+                return Results.BadRequest(new { error = "File size must be between 1 byte and 50 MB." });
+
+            var normalizedContentType = string.IsNullOrWhiteSpace(file.ContentType)
+                ? "application/octet-stream"
+                : file.ContentType.Trim().ToLowerInvariant();
+
+            if (!AllowedContentTypes.Contains(normalizedContentType))
+                return Results.BadRequest(new { error = "Allowed content types: PDF, JPEG, PNG, WEBP." });
+
+            if (!Enum.TryParse<DocumentCategory>(form["category"], ignoreCase: true, out var category) ||
+                !Enum.IsDefined(category))
+            {
+                return Results.BadRequest(new { error = "Invalid document category." });
+            }
+
+            var drawingCodeRaw = form["drawingCode"].ToString();
+            if (category == DocumentCategory.Drawing && string.IsNullOrWhiteSpace(drawingCodeRaw))
+                return Results.BadRequest(new { error = "DrawingCode is required when Category is Drawing (e.g., STR-G01)." });
+
+            var notesRaw = form["notes"].ToString();
+            var docId = Guid.CreateVersion7();
+            var safeFileName = UnsafeFileNameChars().Replace(Path.GetFileName(file.FileName), "_");
+            var companyId = tenant.CompanyId!.Value;
+            var objectKey = $"companies/{companyId}/sites/{siteId}/{category.ToString().ToLowerInvariant()}/{docId}/{safeFileName}";
+
+            var uploadUrl = await storage.CreateUploadUrlAsync(objectKey, normalizedContentType, TimeSpan.FromMinutes(5), ct);
+
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                using var content = new StreamContent(stream);
+                content.Headers.ContentType = new MediaTypeHeaderValue(normalizedContentType);
+                content.Headers.ContentLength = file.Length;
+
+                using var putRequest = new HttpRequestMessage(HttpMethod.Put, uploadUrl) { Content = content };
+                using var putResponse = await StorageUploadClient.SendAsync(putRequest, HttpCompletionOption.ResponseHeadersRead, ct);
+
+                if (!putResponse.IsSuccessStatusCode)
+                {
+                    return Results.Problem(
+                        title: "Storage upload failed",
+                        detail: $"Object storage returned {(int)putResponse.StatusCode} {putResponse.ReasonPhrase}.",
+                        statusCode: StatusCodes.Status502BadGateway);
+                }
+            }
+            catch (HttpRequestException ex)
+            {
+                return Results.Problem(
+                    title: "Storage unreachable",
+                    detail: $"Could not upload file to object storage: {ex.Message}",
+                    statusCode: StatusCodes.Status502BadGateway);
+            }
+
+            var doc = new SiteDocument
+            {
+                Id = docId,
+                CompanyId = companyId,
+                SiteId = siteId,
+                FileName = safeFileName,
+                ContentType = normalizedContentType,
+                ObjectKey = objectKey,
+                SizeBytes = file.Length,
+                Category = category,
+                UploadStatus = DocumentUploadStatus.Uploaded,
+                UploadedAtUtc = DateTime.UtcNow,
+                DrawingCode = category == DocumentCategory.Drawing ? drawingCodeRaw.Trim().ToUpperInvariant() : null,
+                Notes = string.IsNullOrWhiteSpace(notesRaw) ? null : notesRaw.Trim(),
+                UploadedByUserId = tenant.UserId!.Value
+            };
+
+            await AssignNextDrawingRevisionAsync(db, doc, ct);
+
+            db.SiteDocuments.Add(doc);
+            await db.SaveChangesAsync(ct);
+
+            return Results.Created($"/api/sites/{siteId}/documents", new
+            {
+                doc.Id,
+                doc.FileName,
+                uploadStatus = doc.UploadStatus.ToString(),
+                doc.SizeBytes,
+                doc.DrawingCode,
+                doc.RevisionNumber,
+                revisionStatus = doc.RevisionStatus?.ToString()
+            });
+        })
+        .DisableAntiforgery()
+        .RequireAuthorization(PolicyNames.FieldWrite);
 
         group.MapPost("/upload-url", async (
             Guid siteId,
@@ -114,26 +270,7 @@ public static partial class DocumentEndpoints
             doc.UploadedAtUtc = DateTime.UtcNow;
 
             // Mark previous drawing revisions as Superseded atomically
-            if (doc.Category == DocumentCategory.Drawing && doc.DrawingCode is not null)
-            {
-                var priorDrawings = await db.SiteDocuments
-                    .Where(d =>
-                        d.SiteId == siteId &&
-                        d.Id != doc.Id &&
-                        d.DrawingCode == doc.DrawingCode &&
-                        d.UploadStatus == DocumentUploadStatus.Uploaded)
-                    .ToListAsync(ct);
-
-                var nextRevision = priorDrawings.Count == 0
-                    ? 1
-                    : priorDrawings.Max(d => d.RevisionNumber ?? 0) + 1;
-
-                foreach (var old in priorDrawings.Where(d => d.RevisionStatus == DrawingRevisionStatus.Current))
-                    old.RevisionStatus = DrawingRevisionStatus.Superseded;
-
-                doc.RevisionNumber = nextRevision;
-                doc.RevisionStatus = DrawingRevisionStatus.Current;
-            }
+            await AssignNextDrawingRevisionAsync(db, doc, ct);
 
             await db.SaveChangesAsync(ct);
 
@@ -151,7 +288,7 @@ public static partial class DocumentEndpoints
         group.MapGet("/", async (
             Guid siteId,
             DocumentCategory? category,
-            bool currentDrawingsOnly,
+            bool? currentDrawingsOnly,
             SiteLedgerDbContext db,
             SiteAccessService access,
             CancellationToken ct) =>
@@ -165,7 +302,7 @@ public static partial class DocumentEndpoints
             if (category.HasValue)
                 query = query.Where(d => d.Category == category.Value);
 
-            if (currentDrawingsOnly)
+            if (currentDrawingsOnly == true)
                 query = query.Where(d => d.RevisionStatus == null || d.RevisionStatus == DrawingRevisionStatus.Current);
 
             var items = await query

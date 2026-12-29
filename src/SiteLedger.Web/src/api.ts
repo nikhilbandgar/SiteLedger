@@ -108,7 +108,10 @@ export async function apiRequest<T>(
   if (session?.accessToken) {
     headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
-  if (options.body && !headers.has('Content-Type')) {
+  // if (options.body && !headers.has('Content-Type')) {
+  //   headers.set('Content-Type', 'application/json');
+  // }
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
