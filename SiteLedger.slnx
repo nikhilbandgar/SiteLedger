@@ -1,7 +1,10 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".dockerignore" />
+  </Folder>
   <Folder Name="/src/">
-    <Project Path="src/SiteLedger.Api/SiteLedger.Api.csproj" />
-    <Project Path="src/SiteLedger.AppHost/SiteLedger.AppHost.csproj" />
-    <Project Path="src/SiteLedger.ServiceDefaults/SiteLedger.ServiceDefaults.csproj" />
+    <Project Path="N:/Projects/SiteLedger/src/SiteLedger.Api/SiteLedger.Api.csproj" />
+    <Project Path="N:/Projects/SiteLedger/src/SiteLedger.AppHost/SiteLedger.AppHost.csproj" />
+    <Project Path="N:/Projects/SiteLedger/src/SiteLedger.ServiceDefaults/SiteLedger.ServiceDefaults.csproj" />
   </Folder>
 </Solution>

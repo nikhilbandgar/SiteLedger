@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-siteledgerdb}
+      POSTGRES_USER: ${POSTGRES_USER:-siteledger}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - siteledger-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-siteledger} -d ${POSTGRES_DB:-siteledgerdb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - siteledger-rustfs-data:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: src/SiteLedger.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__siteledgerdb: Host=postgres;Port=5432;Database=${POSTGRES_DB:-siteledgerdb};Username=${POSTGRES_USER:-siteledger};Password=${POSTGRES_PASSWORD}
+      S3__Endpoint: http://rustfs:9000
+      S3__Region: ${S3_REGION:-us-east-1}
+      S3__BucketName: ${S3_BUCKET_NAME:-siteledger-docs}
+      S3__AccessKey: ${S3_ACCESS_KEY}
+      S3__SecretKey: ${S3_SECRET_KEY}
+      Jwt__Issuer: SiteLedger
+      Jwt__Audience: SiteLedger.Client
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      SeedDemo: ${SEED_DEMO:-false}
+    ports:
+      - "5261:8080"
+
+  web:
+    build:
+      context: ./src/SiteLedger.Web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  siteledger-postgres-data:
+  siteledger-rustfs-data:

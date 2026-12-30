@@ -23,7 +23,7 @@ var rustfs = builder.AddContainer("rustfs", "rustfs/rustfs", "latest")
     .WithEnvironment("RUSTFS_CONSOLE_ENABLE", "true")
     .WithLifetime(ContainerLifetime.Persistent);
 
-builder.AddDotnetProject("api", "../SiteLedger.Api/SiteLedger.Api.csproj")
+var api = builder.AddDotnetProject("api", "../SiteLedger.Api/SiteLedger.Api.csproj")
     .WithReference(db)
     .WaitFor(db)
     .WaitFor(rustfs)
@@ -36,5 +36,12 @@ builder.AddDotnetProject("api", "../SiteLedger.Api/SiteLedger.Api.csproj")
     .WithEnvironment("Jwt__Audience", "SiteLedger.Client")
     .WithEnvironment("Jwt__SigningKey", jwtSigningKey)
     .WithEnvironment("SeedDemo", "true");
+
+(OperatingSystem.IsWindows()
+    ? builder.AddExecutable("web", "cmd", "../SiteLedger.Web", "/c", "npm", "run", "dev", "--", "--port", "5173", "--strictPort")
+    : builder.AddExecutable("web", "npm", "../SiteLedger.Web", "run", "dev", "--", "--port", "5173", "--strictPort"))
+    .WithHttpEndpoint(port: 5173, targetPort: 5173, name: "web", isProxied: false)
+    .WithEnvironment("VITE_API_BASE_URL", api.GetEndpoint("http"))
+    .WaitFor(api);
 
 builder.Build().Run();

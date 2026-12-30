@@ -121,6 +121,7 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
     return new AmazonS3Client(opts.AccessKey, opts.SecretKey, config);
 });
 builder.Services.AddSingleton<IObjectStorageService, S3StorageService>();
+builder.Services.AddHostedService<PendingUploadCleanupService>();
 
 var app = builder.Build();
 
@@ -132,17 +133,18 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 
-    await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<SiteLedgerDbContext>();
-    await db.Database.MigrateAsync();
+    
+}
+await using var scope = app.Services.CreateAsyncScope();
+var db = scope.ServiceProvider.GetRequiredService<SiteLedgerDbContext>();
+await db.Database.MigrateAsync();
 
-    if (app.Configuration.GetValue<bool>("SeedDemo") || args.Contains("--seed-demo"))
-    {
-        await DemoDataSeeder.SeedAsync(app.Services);
-        await DemoDataSeeder.SeedPhase2Async(app.Services);
-        await DemoDataSeeder.SeedPhase3Async(app.Services);
-        await DemoDataSeeder.SeedPhase4Async(app.Services);
-    }
+if (app.Configuration.GetValue<bool>("SeedDemo") || args.Contains("--seed-demo"))
+{
+    await DemoDataSeeder.SeedAsync(app.Services);
+    await DemoDataSeeder.SeedPhase2Async(app.Services);
+    await DemoDataSeeder.SeedPhase3Async(app.Services);
+    await DemoDataSeeder.SeedPhase4Async(app.Services);
 }
 
 app.UseAuthentication();
