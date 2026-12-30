@@ -139,14 +139,14 @@ export async function apiRequest<T>(
   return undefined as T;
 }
 
-export async function downloadProtectedFile(path: string, fallbackName: string): Promise<void> {
+async function fetchProtectedResponse(path: string): Promise<Response> {
   const performFetch = async (token?: string) => {
     const headers = new Headers();
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return fetch(`${API_BASE_URL}${path}`, { headers });
   };
 
-  let session = loadStoredSession();
+  const session = loadStoredSession();
   let res = await performFetch(session?.accessToken);
 
   if (res.status === 401 && session?.refreshToken) {
@@ -160,6 +160,11 @@ export async function downloadProtectedFile(path: string, fallbackName: string):
     throw new Error(await extractErrorMessage(res));
   }
 
+  return res;
+}
+
+export async function downloadProtectedFile(path: string, fallbackName: string): Promise<void> {
+  const res = await fetchProtectedResponse(path);
   const disposition = res.headers.get('Content-Disposition') ?? '';
   const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
   const plainMatch = disposition.match(/filename="?([^";]+)"?/i);
@@ -176,4 +181,23 @@ export async function downloadProtectedFile(path: string, fallbackName: string):
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function openProtectedFile(path: string, fallbackName: string): Promise<void> {
+  const res = await fetchProtectedResponse(path);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const tab = window.open(url, '_blank');
+  if (tab) {
+    // Clear opener manually because 'noopener' forces window.open() to return null
+    tab.opener = null;
+  } else {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

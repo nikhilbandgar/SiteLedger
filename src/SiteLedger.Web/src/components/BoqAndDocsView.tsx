@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Download, ExternalLink, Upload, X } from 'lucide-react';
-import { apiRequest, downloadProtectedFile } from '../api';
+// import { apiRequest, downloadProtectedFile } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatBytes, formatMoney, formatQty, shortDateTime, statusBadgeClass } from '../format';
 import type { BoqResponse, SiteDocumentItem } from '../types';
+import { apiRequest, downloadProtectedFile, openProtectedFile } from '../api';
 
 // Verify numeric values for categories 2-5 against DocumentCategory in SiteLedger.Api/Domain/Enums.cs
 const DOCUMENT_CATEGORIES = [
@@ -104,18 +105,31 @@ export function BoqAndDocsView() {
     }
   }
 
-  async function openDocument(docId: string) {
-    if (!selectedSiteId) return;
-    setError(null);
-    try {
-      const res = await apiRequest<{ downloadUrl: string }>(
-        `/api/sites/${selectedSiteId}/documents/${docId}/download-url`
-      );
-      window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not fetch document download URL.');
-    }
+  async function openDocument(docId: string, fileName: string) {
+  if (!selectedSiteId) return;
+  setError(null);
+  try {
+    await openProtectedFile(
+      `/api/sites/${selectedSiteId}/documents/${docId}/download?inline=true`,
+      fileName
+    );
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Could not open document.');
   }
+}
+
+async function downloadDocument(docId: string, fileName: string) {
+  if (!selectedSiteId) return;
+  setError(null);
+  try {
+    await downloadProtectedFile(
+      `/api/sites/${selectedSiteId}/documents/${docId}/download?inline=false`,
+      fileName
+    );
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Could not download document.');
+  }
+}
 
   async function handleUploadSubmit(e: FormEvent) {
     e.preventDefault();
@@ -282,9 +296,14 @@ export function BoqAndDocsView() {
                   <td className="num">{formatBytes(d.sizeBytes)}</td>
                   <td>{shortDateTime(d.uploadedAtUtc)}</td>
                   <td>
-                    <button type="button" className="btn btn-sm" onClick={() => void openDocument(d.id)}>
-                      <ExternalLink size={13} /> Open
-                    </button>
+                    <div className="btn-group">
+                      <button type="button" className="btn btn-sm" onClick={() => void openDocument(d.id, d.fileName)}>
+                        <ExternalLink size={13} /> Open
+                      </button>
+                      <button type="button" className="btn btn-sm" title="Download" onClick={() => void downloadDocument(d.id, d.fileName)}>
+                        <Download size={13} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

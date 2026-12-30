@@ -348,6 +348,75 @@ public static partial class DocumentEndpoints
 
             return Results.Ok(new { doc.Id, doc.FileName, downloadUrl = url, expiresAtUtc = DateTime.UtcNow.Add(ttl) });
         });
+        group.MapGet("/{documentId:guid}/download", async (
+            Guid siteId,
+            Guid documentId,
+            bool? inline,
+            HttpContext httpContext,
+            SiteLedgerDbContext db,
+            SiteAccessService access,
+            IObjectStorageService storage,
+            CancellationToken ct) =>
+        {
+            if (!await access.CanAccessSiteAsync(siteId, ct))
+                return Results.NotFound();
+
+            var doc = await db.SiteDocuments.AsNoTracking()
+                .FirstOrDefaultAsync(d =>
+                    d.SiteId == siteId &&
+                    d.Id == documentId &&
+                    d.UploadStatus == DocumentUploadStatus.Uploaded, ct);
+
+            if (doc is null) return Results.NotFound();
+
+            var url = await storage.CreateDownloadUrlAsync(doc.ObjectKey, doc.FileName, TimeSpan.FromMinutes(5), ct);
+
+            using var getRequest = new HttpRequestMessage(HttpMethod.Get, url);
+            HttpResponseMessage getResponse;
+            try
+            {
+                getResponse = await StorageUploadClient.SendAsync(
+                    getRequest, HttpCompletionOption.ResponseHeadersRead, ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                return Results.Problem(
+                    title: "Storage unreachable",
+                    detail: $"Could not retrieve file from object storage: {ex.Message}",
+                    statusCode: StatusCodes.Status502BadGateway);
+            }
+
+            if (!getResponse.IsSuccessStatusCode)
+            {
+                var statusCode = (int)getResponse.StatusCode;
+                var reason = getResponse.ReasonPhrase;
+                getResponse.Dispose();
+                return Results.Problem(
+                    title: "Storage download failed",
+                    detail: $"Object storage returned {statusCode} {reason}.",
+                    statusCode: statusCode == StatusCodes.Status404NotFound
+                        ? StatusCodes.Status404NotFound
+                        : StatusCodes.Status502BadGateway);
+            }
+
+            httpContext.Response.RegisterForDispose(getResponse);
+
+            if (getResponse.Content.Headers.ContentLength is long contentLength)
+                httpContext.Response.ContentLength = contentLength;
+
+            var disposition = new ContentDispositionHeaderValue(inline == false ? "attachment" : "inline")
+            {
+                FileName = doc.FileName
+            };
+            httpContext.Response.Headers.ContentDisposition = disposition.ToString();
+
+            var contentType = string.IsNullOrWhiteSpace(doc.ContentType)
+                ? "application/octet-stream"
+                : doc.ContentType;
+
+            var stream = await getResponse.Content.ReadAsStreamAsync(ct);
+            return Results.Stream(stream, contentType);
+        });
 
         return app;
     }
