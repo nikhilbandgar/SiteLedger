@@ -289,6 +289,7 @@ export interface StockAlertItem {
   onOrderQuantity: number;
 }
 
+// Replace RequisitionItem with:
 export interface RequisitionItem {
   id: string;
   requisitionNumber: string;
@@ -299,8 +300,10 @@ export interface RequisitionItem {
   lineCount: number;
   requestedByUserId: string;
   approvedByUserId: string | null;
+  rejectionReason: string | null;
 }
 
+// Replace PurchaseOrderSummary with:
 export interface PurchaseOrderSummary {
   id: string;
   poNumber: string;
@@ -434,3 +437,115 @@ export const PAYMENT_MODES = [
   { value: 3, label: 'Cheque' },
   { value: 4, label: 'Cash' }
 ] as const;
+// Add ArchivedSiteItem right after SiteItem:
+export interface ArchivedSiteItem {
+  id: string;
+  siteCode: string;
+  name: string;
+  deletedAtUtc: string | null;
+}
+
+// Replace ContractorItem with:
+export interface ContractorItem {
+  id: string;
+  contractorCode: string;
+  name: string;
+  tradeSpecialty: string;
+  contactPerson: string | null;
+  phone: string | null;
+  taxRegistrationNumber: string | null;
+  panNumber: string | null;
+  address: string | null;
+  isActive: boolean;
+  workOrderCount: number;
+}
+
+// Append at the bottom of src/types.ts:
+export const SITE_STATUSES = [
+  { value: 0, label: 'Planning' },
+  { value: 1, label: 'Active' },
+  { value: 2, label: 'On Hold' },
+  { value: 3, label: 'Completed' }
+] as const;
+
+export const SITE_STATUS_VALUES: Record<string, number> = {
+  Planning: 0,
+  Active: 1,
+  OnHold: 2,
+  Completed: 3
+};
+
+export const WORK_ORDER_STATUS_VALUES = {
+  Draft: 0,
+  Active: 1,
+  Completed: 2,
+  Terminated: 3
+} as const;
+
+export const DOCUMENT_CATEGORIES = [
+  { value: 1, label: 'Drawing', isDrawing: true },
+  { value: 2, label: 'Work Order', isDrawing: false },
+  { value: 3, label: 'Challan', isDrawing: false },
+  { value: 4, label: 'Invoice', isDrawing: false },
+  { value: 5, label: 'Permit', isDrawing: false },
+  { value: 6, label: 'Site Photo', isDrawing: false },
+  { value: 99, label: 'Other', isDrawing: false }
+] as const;
+
+// Append at the bottom of src/types.ts:
+export interface RequisitionDetail extends RequisitionItem {
+  submittedAtUtc: string | null;
+  approvedAtUtc: string | null;
+  lines: {
+    id: string;
+    materialId: string;
+    materialCode: string;
+    materialName: string;
+    unit: string;
+    requestedQuantity: number;
+    notes: string | null;
+  }[];
+}
+
+export interface GrnItem {
+  id: string;
+  grnNumber: string;
+  receivedDate: string;
+  purchaseOrderId: string | null;
+  poNumber: string | null;
+  supplierName: string;
+  challanNumber: string | null;
+  vehicleNumber: string | null;
+  challanDocumentId: string | null;
+  lines: {
+    materialId: string;
+    materialCode: string;
+    materialName: string;
+    unit: string;
+    receivedQuantity: number;
+    unitRate: number;
+    batchOrLot: string | null;
+  }[];
+}
+
+// export const PAYMENT_MODES = [
+//   { value: 1, label: 'Bank Transfer' },
+//   { value: 2, label: 'UPI' },
+//   { value: 3, label: 'Cheque' },
+//   { value: 4, label: 'Cash' }
+// ] as const;
+
+
+export interface ContractorAdvanceItem {
+  id: string;
+  voucherNumber: string;
+  paidDate: string;
+  contractorId: string;
+  contractorName: string;
+  workOrderId: string | null;
+  workOrderNumber: string | null;
+  amount: number;
+  paymentMode: string;
+  paymentReference: string | null;
+  notes: string | null;
+}

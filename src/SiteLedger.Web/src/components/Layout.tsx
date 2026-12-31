@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { statusBadgeClass } from '../format';
+import { Plus } from 'lucide-react'; // add Plus to your existing lucide-react import
+import { SitesModal } from './SitesModal';
 
 export type NavTab = 'finance' | 'operations' | 'inventory' | 'boq' | 'audit';
 
@@ -26,6 +28,8 @@ interface LayoutProps {
 export function Layout({ activeTab, onSelectTab, canViewFinance, children }: LayoutProps) {
   const { session, sites, selectedSiteId, selectedSite, setSelectedSiteId, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showSitesModal, setShowSitesModal] = useState(false);
+const isManagement = session?.user.role === 'Owner' || session?.user.role === 'ProjectManager';
 
   const items: { id: NavTab; label: string; icon: ReactNode; show: boolean }[] = [
     { id: 'finance', label: 'Finance & Billing', icon: <IndianRupee size={17} />, show: canViewFinance },
@@ -115,6 +119,8 @@ export function Layout({ activeTab, onSelectTab, canViewFinance, children }: Lay
               ))}
             </select>
             {selectedSite && <span className={statusBadgeClass(selectedSite.status)}>{selectedSite.status}</span>}
+            {isManagement && (<button type="button" className="btn btn-sm" onClick={() => setShowSitesModal(true)}><Plus size={14} /> Sites</button>
+)}
           </div>
 
           <div className="topbar-right">
@@ -124,6 +130,7 @@ export function Layout({ activeTab, onSelectTab, canViewFinance, children }: Lay
 
         <main className="page-content">{children}</main>
       </div>
+      {showSitesModal && <SitesModal onClose={() => setShowSitesModal(false)} />}
     </div>
   );
 }

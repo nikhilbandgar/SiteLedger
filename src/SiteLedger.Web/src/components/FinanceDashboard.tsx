@@ -1,50 +1,68 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Download, FileText, Plus, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileText, Plus, X, XCircle } from 'lucide-react';
 import { apiRequest, downloadProtectedFile } from '../api';
 import { useAuth } from '../AuthContext';
-import { formatMoney, makeIdempotencyKey, makeRef, statusBadgeClass, todayIso } from '../format';
+import { formatMoney, makeRef, statusBadgeClass, todayIso } from '../format';
 import {
   PAYMENT_MODES,
   type ClientInvoiceItem,
+  type ContractorAdvanceItem,
+  type ContractorItem,
   type FinanceSummary,
   type LedgerEntryItem,
   type RaBillItem,
+  type SiteDocumentItem,
   type SiteExpenseItem,
   type WorkOrderItem
 } from '../types';
+import {
+  CreateAdvanceModal,
+  CreateClientInvoiceModal,
+  CreateRaBillModal,
+  PayRaBillModal,
+  RecordClientReceiptModal,
+  ReleaseRetentionModal
+} from './FinanceModals';
+
+type FinanceTab = 'bills' | 'advances' | 'expenses' | 'invoices' | 'ledger';
 
 export function FinanceDashboard() {
   const { session, selectedSiteId, selectedSite } = useAuth();
   const role = session?.user.role;
   const userId = session?.user.id;
+  const isOwner = role === 'Owner';
   const isManagement = role === 'Owner' || role === 'ProjectManager';
   const isFinance = role === 'Owner' || role === 'Accountant';
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [bills, setBills] = useState<RaBillItem[]>([]);
+  const [advances, setAdvances] = useState<ContractorAdvanceItem[]>([]);
   const [expenses, setExpenses] = useState<SiteExpenseItem[]>([]);
   const [invoices, setInvoices] = useState<ClientInvoiceItem[]>([]);
   const [ledger, setLedger] = useState<LedgerEntryItem[]>([]);
   const [workOrders, setWorkOrders] = useState<WorkOrderItem[]>([]);
+  const [contractors, setContractors] = useState<ContractorItem[]>([]);
+  const [docs, setDocs] = useState<SiteDocumentItem[]>([]);
+
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [subTab, setSubTab] = useState<'bills' | 'expenses' | 'invoices' | 'ledger'>('bills');
+  const [subTab, setSubTab] = useState<FinanceTab>('bills');
 
-  // Modals
-  const [payBill, setPayBill] = useState<RaBillItem | null>(null);
-  const [payAmount, setPayAmount] = useState('');
-  const [payMode, setPayMode] = useState(1);
-  const [payRef, setPayRef] = useState('');
-
+  // Shared modal toggles
   const [showNewBill, setShowNewBill] = useState(false);
-  const [billWoId, setBillWoId] = useState('');
-  const [billNumber, setBillNumber] = useState(() => makeRef('RA'));
-  const [billGross, setBillGross] = useState('100000');
-  const [billAdvRec, setBillAdvRec] = useState('0');
-  const [billGst, setBillGst] = useState('18');
-  const [billNotes, setBillNotes] = useState('');
+  const [payBill, setPayBill] = useState<RaBillItem | null>(null);
+  const [rejectBill, setRejectBill] = useState<RaBillItem | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
+  const [showAdvance, setShowAdvance] = useState(false);
+  const [showRetention, setShowRetention] = useState(false);
+
+  const [showNewInvoice, setShowNewInvoice] = useState(false);
+  const [rcptInvoice, setRcptInvoice] = useState<ClientInvoiceItem | null>(null);
+
+  // Site Expense modal
   const [showNewExp, setShowNewExp] = useState(false);
   const [expCostHead, setExpCostHead] = useState('Site Utilities');
   const [expVendor, setExpVendor] = useState('');
@@ -52,36 +70,40 @@ export function FinanceDashboard() {
   const [expAmount, setExpAmount] = useState('');
   const [expMode, setExpMode] = useState(2);
 
-  const [rcptInvoice, setRcptInvoice] = useState<ClientInvoiceItem | null>(null);
-  const [rcptAmount, setRcptAmount] = useState('');
-  const [rcptRef, setRcptRef] = useState('');
+  const billableWorkOrders = workOrders.filter((w) => w.status === 'Active' || w.status === 'Completed');
+  const activeContractors = contractors.filter((c) => c.isActive);
 
   const loadAll = useCallback(async () => {
     if (!selectedSiteId) return;
     setLoading(true);
     setError(null);
     try {
-      const [sum, billList, expList, invList, ledList, woList] = await Promise.all([
+      const [sum, billList, advList, expList, invList, ledList, woList, conList, docList] = await Promise.all([
         apiRequest<FinanceSummary>(`/api/sites/${selectedSiteId}/finance/summary`),
         apiRequest<RaBillItem[]>(`/api/sites/${selectedSiteId}/ra-bills`),
+        apiRequest<ContractorAdvanceItem[]>(`/api/sites/${selectedSiteId}/advances`),
         apiRequest<SiteExpenseItem[]>(`/api/sites/${selectedSiteId}/expenses`),
         apiRequest<ClientInvoiceItem[]>(`/api/sites/${selectedSiteId}/client-invoices`),
         apiRequest<LedgerEntryItem[]>(`/api/sites/${selectedSiteId}/finance/ledger?take=100`),
-        apiRequest<WorkOrderItem[]>(`/api/sites/${selectedSiteId}/work-orders`)
+        apiRequest<WorkOrderItem[]>(`/api/sites/${selectedSiteId}/work-orders`),
+        apiRequest<ContractorItem[]>('/api/contractors'),
+        apiRequest<SiteDocumentItem[]>(`/api/sites/${selectedSiteId}/documents?currentDrawingsOnly=false`)
       ]);
       setSummary(sum);
       setBills(billList);
+      setAdvances(advList);
       setExpenses(expList);
       setInvoices(invList);
       setLedger(ledList);
       setWorkOrders(woList);
-      if (woList.length > 0 && !billWoId) setBillWoId(woList[0].id);
+      setContractors(conList);
+      setDocs(docList);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load finance data.');
     } finally {
       setLoading(false);
     }
-  }, [selectedSiteId, billWoId]);
+  }, [selectedSiteId]);
 
   useEffect(() => {
     void loadAll();
@@ -90,71 +112,67 @@ export function FinanceDashboard() {
   const cur = summary?.currency ?? 'INR';
 
   async function runAction(fn: () => Promise<unknown>, okMsg: string) {
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
       await fn();
       setNotice(okMsg);
       await loadAll();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed.');
+      return false;
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function handleCreateBill(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedSiteId) return;
-    await runAction(
-      () =>
-        apiRequest(`/api/sites/${selectedSiteId}/ra-bills`, {
-          method: 'POST',
-          body: JSON.stringify({
-            workOrderId: billWoId,
-            billNumber: billNumber.trim(),
-            billDate: todayIso(),
-            grossWorkAmount: Number(billGross),
-            advanceRecoveryAmount: Number(billAdvRec || 0),
-            otherDeductionsAmount: 0,
-            gstPercent: Number(billGst || 0),
-            notes: billNotes.trim() || null
-          })
-        }),
-      `RA Bill ${billNumber} created as Draft.`
-    );
+  function handleModalCreated(message: string, nextTab?: FinanceTab) {
     setShowNewBill(false);
-    setBillNumber(makeRef('RA'));
-    setBillNotes('');
+    setPayBill(null);
+    setShowAdvance(false);
+    setShowRetention(false);
+    setShowNewInvoice(false);
+    setRcptInvoice(null);
+    if (nextTab) setSubTab(nextTab);
+    setNotice(message);
+    void loadAll();
   }
 
-  async function handlePaySubmit(e: FormEvent) {
+  async function handleRejectBillSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!selectedSiteId || !payBill) return;
-    const voucher = makeRef('PAY');
-    await runAction(
+    if (!selectedSiteId || !rejectBill) return;
+    const ok = await runAction(
       () =>
-        apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${payBill.id}/pay`, {
+        apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${rejectBill.id}/reject`, {
           method: 'POST',
-          body: JSON.stringify({
-            voucherNumber: voucher,
-            paidDate: todayIso(),
-            amount: Number(payAmount),
-            paymentMode: payMode,
-            paymentReference: payRef.trim() || null,
-            notes: `Payout against ${payBill.billNumber}`,
-            idempotencyKey: makeIdempotencyKey()
-          })
+          body: JSON.stringify({ reason: rejectReason.trim() })
         }),
-      `Released ${formatMoney(Number(payAmount), cur)} against ${payBill.billNumber} (${voucher}).`
+      `${rejectBill.billNumber} rejected.`
     );
-    setPayBill(null);
-    setPayRef('');
+    if (ok) {
+      setRejectBill(null);
+      setRejectReason('');
+    }
+  }
+
+  async function handleVoidInvoice(inv: ClientInvoiceItem) {
+    if (!selectedSiteId) return;
+    if (!window.confirm(`Void client invoice ${inv.invoiceNumber}? This posts a reversal entry to the ledger.`)) {
+      return;
+    }
+    await runAction(
+      () => apiRequest(`/api/sites/${selectedSiteId}/client-invoices/${inv.id}/void`, { method: 'POST' }),
+      `Voided invoice ${inv.invoiceNumber}.`
+    );
   }
 
   async function handleCreateExpense(e: FormEvent) {
     e.preventDefault();
     if (!selectedSiteId) return;
     const expNo = makeRef('EXP');
-    await runAction(
+    const ok = await runAction(
       () =>
         apiRequest(`/api/sites/${selectedSiteId}/expenses`, {
           method: 'POST',
@@ -170,34 +188,12 @@ export function FinanceDashboard() {
         }),
       `Expense ${expNo} submitted for approval.`
     );
-    setShowNewExp(false);
-    setExpVendor('');
-    setExpDesc('');
-    setExpAmount('');
-  }
-
-  async function handleReceiptSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!selectedSiteId || !rcptInvoice) return;
-    const rcptNo = makeRef('RCPT');
-    await runAction(
-      () =>
-        apiRequest(`/api/sites/${selectedSiteId}/client-invoices/${rcptInvoice.id}/receipts`, {
-          method: 'POST',
-          body: JSON.stringify({
-            receiptNumber: rcptNo,
-            receivedDate: todayIso(),
-            amount: Number(rcptAmount),
-            paymentMode: 1,
-            paymentReference: rcptRef.trim() || null,
-            notes: `Receipt against ${rcptInvoice.invoiceNumber}`,
-            idempotencyKey: makeIdempotencyKey()
-          })
-        }),
-      `Receipt ${rcptNo} recorded for ${rcptInvoice.invoiceNumber}.`
-    );
-    setRcptInvoice(null);
-    setRcptRef('');
+    if (ok) {
+      setShowNewExp(false);
+      setExpVendor('');
+      setExpDesc('');
+      setExpAmount('');
+    }
   }
 
   const maxCost = Math.max(1, ...(summary?.byCostHead.map((c) => Math.abs(c.amount)) ?? [1]));
@@ -207,12 +203,13 @@ export function FinanceDashboard() {
       <div className="page-header">
         <div>
           <h1>Finance & Billing</h1>
-          <p>{selectedSite?.name} · Budget, cashflow, RA bills, payouts & immutable ledger</p>
+          <p>{selectedSite?.name} · Budget, cashflow, RA bills, advances, payouts & immutable ledger</p>
         </div>
         <div className="btn-group">
           <button
             type="button"
             className="btn"
+            disabled={busy}
             onClick={() =>
               selectedSiteId &&
               void runAction(
@@ -224,15 +221,44 @@ export function FinanceDashboard() {
             <Download size={15} />
             Export finance.xlsx
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => setShowNewBill(true)} disabled={workOrders.length === 0}>
-            <Plus size={15} />
-            New RA Bill
-          </button>
+          {isFinance && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || activeContractors.length === 0}
+              onClick={() => setShowAdvance(true)}
+            >
+              <Plus size={15} />
+              Pay Advance
+            </button>
+          )}
+          {isManagement && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || billableWorkOrders.length === 0}
+              title={billableWorkOrders.length === 0 ? 'Activate a work order first to draft an RA bill' : undefined}
+              onClick={() => setShowNewBill(true)}
+            >
+              <Plus size={15} />
+              New RA Bill
+            </button>
+          )}
         </div>
       </div>
 
-      {error && <div className="alert alert-error"><span>{error}</span><button className="btn btn-sm" onClick={() => setError(null)}>Dismiss</button></div>}
-      {notice && <div className="alert alert-ok"><span>{notice}</span><button className="btn btn-sm" onClick={() => setNotice(null)}>OK</button></div>}
+      {error && (
+        <div className="alert alert-error">
+          <span>{error}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setError(null)}>Dismiss</button>
+        </div>
+      )}
+      {notice && (
+        <div className="alert alert-ok">
+          <span>{notice}</span>
+          <button type="button" className="btn btn-sm" onClick={() => setNotice(null)}>OK</button>
+        </div>
+      )}
 
       {summary && (
         <>
@@ -314,6 +340,9 @@ export function FinanceDashboard() {
           <button type="button" className={`tab-btn ${subTab === 'bills' ? 'active' : ''}`} onClick={() => setSubTab('bills')}>
             RA Bills ({bills.length})
           </button>
+          <button type="button" className={`tab-btn ${subTab === 'advances' ? 'active' : ''}`} onClick={() => setSubTab('advances')}>
+            Advances ({advances.length})
+          </button>
           <button type="button" className={`tab-btn ${subTab === 'expenses' ? 'active' : ''}`} onClick={() => setSubTab('expenses')}>
             Site Expenses ({expenses.length})
           </button>
@@ -361,8 +390,13 @@ export function FinanceDashboard() {
                       <td><span className={statusBadgeClass(b.status)}>{b.status}</span></td>
                       <td>
                         <div className="btn-group">
-                          {b.status === 'Draft' && (
-                            <button type="button" className="btn btn-sm" onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/submit`, { method: 'POST' }), `${b.billNumber} submitted.`)}>
+                          {b.status === 'Draft' && isManagement && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={busy}
+                              onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/submit`, { method: 'POST' }), `${b.billNumber} submitted.`)}
+                            >
                               Submit
                             </button>
                           )}
@@ -370,7 +404,7 @@ export function FinanceDashboard() {
                             <button
                               type="button"
                               className="btn btn-sm btn-primary"
-                              disabled={isMaker}
+                              disabled={busy || isMaker}
                               title={isMaker ? 'Maker cannot verify own bill' : 'Verify bill'}
                               onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/verify`, { method: 'POST' }), `${b.billNumber} verified.`)}
                             >
@@ -378,32 +412,35 @@ export function FinanceDashboard() {
                             </button>
                           )}
                           {b.status === 'Verified' && isFinance && (
-                            <>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-success"
-                                disabled={isMaker}
-                                onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/approve`, { method: 'POST' }), `${b.billNumber} approved & posted to ledger.`)}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger"
-                                onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/reject`, { method: 'POST', body: JSON.stringify({ reason: 'Returned from review' }) }), `${b.billNumber} rejected.`)}
-                              >
-                                <XCircle size={13} /> Reject
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-success"
+                              disabled={busy || isMaker}
+                              title={isMaker ? 'Maker cannot approve own bill' : 'Approve & post to ledger'}
+                              onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/approve`, { method: 'POST' }), `${b.billNumber} approved & posted to ledger.`)}
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {(b.status === 'Submitted' || b.status === 'Verified') && isFinance && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              disabled={busy}
+                              onClick={() => {
+                                setRejectReason('');
+                                setRejectBill(b);
+                              }}
+                            >
+                              <XCircle size={13} /> Reject
+                            </button>
                           )}
                           {(b.status === 'Approved' || b.status === 'PartiallyPaid') && isFinance && b.balanceDue > 0 && (
                             <button
                               type="button"
                               className="btn btn-sm btn-primary"
-                              onClick={() => {
-                                setPayBill(b);
-                                setPayAmount(String(b.balanceDue));
-                              }}
+                              disabled={busy}
+                              onClick={() => setPayBill(b)}
                             >
                               Pay
                             </button>
@@ -428,6 +465,65 @@ export function FinanceDashboard() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {!loading && subTab === 'advances' && (
+          <>
+            {isFinance && (
+              <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy || contractors.length === 0}
+                  onClick={() => setShowRetention(true)}
+                >
+                  Release Retention
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={busy || activeContractors.length === 0}
+                  onClick={() => setShowAdvance(true)}
+                >
+                  <Plus size={14} /> Pay Advance
+                </button>
+              </div>
+            )}
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Voucher #</th>
+                    <th>Paid Date</th>
+                    <th>Contractor / WO</th>
+                    <th>Mode / Ref</th>
+                    <th>Notes</th>
+                    <th className="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {advances.length === 0 ? (
+                    <tr><td colSpan={6} className="empty-state">No contractor advances recorded yet.</td></tr>
+                  ) : advances.map((a) => (
+                    <tr key={a.id}>
+                      <td className="mono">{a.voucherNumber}</td>
+                      <td>{a.paidDate}</td>
+                      <td>
+                        <strong>{a.contractorName}</strong>
+                        <div className="kpi-sub">{a.workOrderNumber ?? 'General advance'}</div>
+                      </td>
+                      <td>
+                        <span className="badge badge-neutral">{a.paymentMode}</span>
+                        {a.paymentReference && <div className="kpi-sub mono">{a.paymentReference}</div>}
+                      </td>
+                      <td>{a.notes ?? '—'}</td>
+                      <td className="num"><strong>{formatMoney(a.amount, cur)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {!loading && subTab === 'expenses' && (
@@ -471,7 +567,7 @@ export function FinanceDashboard() {
                             <button
                               type="button"
                               className="btn btn-sm btn-success"
-                              disabled={isMaker}
+                              disabled={busy || isMaker}
                               title={isMaker ? 'Maker cannot approve own expense' : 'Approve'}
                               onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/expenses/${ex.id}/approve`, { method: 'POST' }), `${ex.expenseNumber} approved.`)}
                             >
@@ -489,51 +585,70 @@ export function FinanceDashboard() {
         )}
 
         {!loading && subTab === 'invoices' && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Invoice #</th>
-                  <th>Date / Due</th>
-                  <th>Milestone</th>
-                  <th className="num">Total</th>
-                  <th className="num">Received</th>
-                  <th className="num">Outstanding</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.length === 0 ? (
-                  <tr><td colSpan={8} className="empty-state">No client invoices issued yet.</td></tr>
-                ) : invoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td className="mono">{inv.invoiceNumber}</td>
-                    <td>{inv.invoiceDate}<div className="kpi-sub">Due: {inv.dueDate ?? '—'}</div></td>
-                    <td>{inv.milestoneTitle}</td>
-                    <td className="num">{formatMoney(inv.totalAmount, cur)}</td>
-                    <td className="num">{formatMoney(inv.receivedAmount, cur)}</td>
-                    <td className="num">{formatMoney(inv.outstandingAmount, cur)}</td>
-                    <td><span className={statusBadgeClass(inv.status)}>{inv.status}</span></td>
-                    <td>
-                      {isFinance && inv.status !== 'Paid' && inv.status !== 'Voided' && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          onClick={() => {
-                            setRcptInvoice(inv);
-                            setRcptAmount(String(inv.outstandingAmount));
-                          }}
-                        >
-                          Record Receipt
-                        </button>
-                      )}
-                    </td>
+          <>
+            {isFinance && (
+              <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowNewInvoice(true)}>
+                  <Plus size={14} /> Issue Invoice
+                </button>
+              </div>
+            )}
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Invoice #</th>
+                    <th>Date / Due</th>
+                    <th>Milestone</th>
+                    <th className="num">Total</th>
+                    <th className="num">Received</th>
+                    <th className="num">Outstanding</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {invoices.length === 0 ? (
+                    <tr><td colSpan={8} className="empty-state">No client invoices issued yet.</td></tr>
+                  ) : invoices.map((inv) => (
+                    <tr key={inv.id}>
+                      <td className="mono">{inv.invoiceNumber}</td>
+                      <td>{inv.invoiceDate}<div className="kpi-sub">Due: {inv.dueDate ?? '—'}</div></td>
+                      <td>{inv.milestoneTitle}</td>
+                      <td className="num">{formatMoney(inv.totalAmount, cur)}</td>
+                      <td className="num">{formatMoney(inv.receivedAmount, cur)}</td>
+                      <td className="num">{formatMoney(inv.outstandingAmount, cur)}</td>
+                      <td><span className={statusBadgeClass(inv.status)}>{inv.status}</span></td>
+                      <td>
+                        <div className="btn-group">
+                          {isFinance && inv.status !== 'Paid' && inv.status !== 'Voided' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              disabled={busy}
+                              onClick={() => setRcptInvoice(inv)}
+                            >
+                              Record Receipt
+                            </button>
+                          )}
+                          {isOwner && inv.status === 'Issued' && inv.receivedAmount === 0 && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              disabled={busy}
+                              onClick={() => void handleVoidInvoice(inv)}
+                            >
+                              Void
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {!loading && subTab === 'ledger' && (
@@ -566,90 +681,103 @@ export function FinanceDashboard() {
         )}
       </div>
 
-      {/* New RA Bill Modal */}
-      {showNewBill && (
+      {/* Extracted Finance & Billing Modals */}
+      {selectedSiteId && showNewBill && (
+        <CreateRaBillModal
+          siteId={selectedSiteId}
+          workOrders={workOrders}
+          docs={docs}
+          onClose={() => setShowNewBill(false)}
+          onCreated={(msg) => handleModalCreated(msg, 'bills')}
+        />
+      )}
+
+      {selectedSiteId && payBill && (
+        <PayRaBillModal
+          siteId={selectedSiteId}
+          bill={payBill}
+          onClose={() => setPayBill(null)}
+          onCreated={(msg) => handleModalCreated(msg, 'bills')}
+        />
+      )}
+
+      {selectedSiteId && showAdvance && (
+        <CreateAdvanceModal
+          siteId={selectedSiteId}
+          contractors={contractors}
+          workOrders={workOrders}
+          onClose={() => setShowAdvance(false)}
+          onCreated={(msg) => handleModalCreated(msg, 'advances')}
+        />
+      )}
+
+      {selectedSiteId && showRetention && (
+        <ReleaseRetentionModal
+          siteId={selectedSiteId}
+          contractors={contractors}
+          onClose={() => setShowRetention(false)}
+          onCreated={(msg) => handleModalCreated(msg, 'ledger')}
+        />
+      )}
+
+      {selectedSiteId && showNewInvoice && (
+        <CreateClientInvoiceModal
+          siteId={selectedSiteId}
+          docs={docs}
+          onClose={() => setShowNewInvoice(false)}
+          onCreated={(msg) => handleModalCreated(msg, 'invoices')}
+        />
+      )}
+
+      {selectedSiteId && rcptInvoice && (
+        <RecordClientReceiptModal
+          siteId={selectedSiteId}
+          invoice={rcptInvoice}
+          onClose={() => setRcptInvoice(null)}
+          onCreated={(msg) => handleModalCreated(msg, 'invoices')}
+        />
+      )}
+
+      {/* Reject RA Bill Modal */}
+      {rejectBill && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <div className="card-header"><h3>Draft New RA Bill</h3></div>
-            <form onSubmit={handleCreateBill}>
+            <div className="card-header">
+              <h3>Reject RA Bill — {rejectBill.billNumber}</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setRejectBill(null)} disabled={busy}>
+                <X size={15} />
+              </button>
+            </div>
+            <form onSubmit={handleRejectBillSubmit}>
               <div className="field">
-                <label>Work Order</label>
-                <select className="select" value={billWoId} onChange={(e) => setBillWoId(e.target.value)} required>
-                  {workOrders.map((w) => (
-                    <option key={w.id} value={w.id}>{w.workOrderNumber} — {w.contractorName}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-grid">
-                <div className="field">
-                  <label>Bill Number</label>
-                  <input className="input" value={billNumber} onChange={(e) => setBillNumber(e.target.value)} required />
-                </div>
-                <div className="field">
-                  <label>Gross Work Amount</label>
-                  <input className="input" type="number" step="0.01" min="1" value={billGross} onChange={(e) => setBillGross(e.target.value)} required />
-                </div>
-                <div className="field">
-                  <label>Advance Recovery</label>
-                  <input className="input" type="number" step="0.01" min="0" value={billAdvRec} onChange={(e) => setBillAdvRec(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label>GST %</label>
-                  <input className="input" type="number" step="0.01" min="0" max="28" value={billGst} onChange={(e) => setBillGst(e.target.value)} />
-                </div>
-              </div>
-              <div className="field">
-                <label>Notes</label>
-                <textarea className="textarea" value={billNotes} onChange={(e) => setBillNotes(e.target.value)} />
+                <label>Reason *</label>
+                <textarea
+                  className="textarea"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Measurement mismatch, missing supporting bill, etc."
+                  required
+                />
               </div>
               <div className="form-actions">
-                <button type="button" className="btn" onClick={() => setShowNewBill(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Create Draft</button>
+                <button type="button" className="btn" onClick={() => setRejectBill(null)} disabled={busy}>Cancel</button>
+                <button type="submit" className="btn btn-danger" disabled={busy}>Reject Bill</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Pay RA Bill Modal */}
-      {payBill && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="card-header"><h3>Release Payout — {payBill.billNumber}</h3></div>
-            <p className="kpi-sub" style={{ marginBottom: 12 }}>
-              Remaining Balance: <strong>{formatMoney(payBill.balanceDue, cur)}</strong>
-            </p>
-            <form onSubmit={handlePaySubmit}>
-              <div className="form-grid">
-                <div className="field">
-                  <label>Amount</label>
-                  <input className="input" type="number" step="0.01" min="1" max={payBill.balanceDue} value={payAmount} onChange={(e) => setPayAmount(e.target.value)} required />
-                </div>
-                <div className="field">
-                  <label>Payment Mode</label>
-                  <select className="select" value={payMode} onChange={(e) => setPayMode(Number(e.target.value))}>
-                    {PAYMENT_MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label>UTR / Reference</label>
-                <input className="input" value={payRef} onChange={(e) => setPayRef(e.target.value)} placeholder="UTR-XXXX" />
-              </div>
-              <div className="form-actions">
-                <button type="button" className="btn" onClick={() => setPayBill(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success">Release Payment</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* New Expense Modal */}
+      {/* New Site Expense Modal */}
       {showNewExp && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <div className="card-header"><h3>Record Site Expense</h3></div>
+            <div className="card-header">
+              <h3>Record Site Expense</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setShowNewExp(false)} disabled={busy}>
+                <X size={15} />
+              </button>
+            </div>
             <form onSubmit={handleCreateExpense}>
               <div className="form-grid">
                 <div className="field">
@@ -676,31 +804,8 @@ export function FinanceDashboard() {
                 <textarea className="textarea" value={expDesc} onChange={(e) => setExpDesc(e.target.value)} required />
               </div>
               <div className="form-actions">
-                <button type="button" className="btn" onClick={() => setShowNewExp(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Submit Expense</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Record Client Receipt Modal */}
-      {rcptInvoice && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="card-header"><h3>Record Receipt — {rcptInvoice.invoiceNumber}</h3></div>
-            <form onSubmit={handleReceiptSubmit}>
-              <div className="field">
-                <label>Amount (Outstanding: {formatMoney(rcptInvoice.outstandingAmount, cur)})</label>
-                <input className="input" type="number" step="0.01" min="1" max={rcptInvoice.outstandingAmount} value={rcptAmount} onChange={(e) => setRcptAmount(e.target.value)} required />
-              </div>
-              <div className="field">
-                <label>NEFT / UTR Reference</label>
-                <input className="input" value={rcptRef} onChange={(e) => setRcptRef(e.target.value)} />
-              </div>
-              <div className="form-actions">
-                <button type="button" className="btn" onClick={() => setRcptInvoice(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success">Save Receipt</button>
+                <button type="button" className="btn" onClick={() => setShowNewExp(false)} disabled={busy}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>Submit Expense</button>
               </div>
             </form>
           </div>
