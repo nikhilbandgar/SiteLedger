@@ -44,6 +44,7 @@ export function OperationsView() {
   const isOwner = role === 'Owner';
   const isManagement = role === 'Owner' || role === 'ProjectManager';
   const canViewFinance = role === 'Owner' || role === 'ProjectManager' || role === 'Accountant';
+  const canFieldWrite = role === 'Owner' || role === 'ProjectManager' || role === 'SiteEngineer';
 
   const [tab, setTab] = useState<'dpr' | 'muster' | 'snags' | 'wo' | 'contractors'>('dpr');
   const [dprs, setDprs] = useState<DprItem[]>([]);
@@ -404,17 +405,19 @@ export function OperationsView() {
           <h1>Field Operations</h1>
           <p>{selectedSite?.name} · DPR logs, labour muster, snag list, work orders & contractors</p>
         </div>
-        <div className="btn-group">
-          <button type="button" className="btn btn-primary" onClick={() => setShowDpr(true)}>
-            <Plus size={15} /> Log DPR
-          </button>
-          <button type="button" className="btn" onClick={() => setShowMuster(true)} disabled={activeContractors.length === 0}>
-            <Plus size={15} /> Muster Entry
-          </button>
-          <button type="button" className="btn" onClick={() => setShowSnag(true)}>
-            <Plus size={15} /> Raise Snag
-          </button>
-        </div>
+        {canFieldWrite && (
+          <div className="btn-group">
+            <button type="button" className="btn btn-primary" onClick={() => setShowDpr(true)}>
+              <Plus size={15} /> Log DPR
+            </button>
+            <button type="button" className="btn" onClick={() => setShowMuster(true)} disabled={activeContractors.length === 0}>
+              <Plus size={15} /> Muster Entry
+            </button>
+            <button type="button" className="btn" onClick={() => setShowSnag(true)}>
+              <Plus size={15} /> Raise Snag
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <div className="alert alert-error"><span>{error}</span><button type="button" className="btn btn-sm" onClick={() => setError(null)}>Dismiss</button></div>}
@@ -459,12 +462,12 @@ export function OperationsView() {
                   <th>Work Summary</th>
                   <th className="num">Delta %</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {canFieldWrite && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {dprs.length === 0 ? (
-                  <tr><td colSpan={6} className="empty-state">No DPR entries yet.</td></tr>
+                  <tr><td colSpan={canFieldWrite ? 6 : 5} className="empty-state">No DPR entries yet.</td></tr>
                 ) : dprs.map((d) => {
                   const isMaker = d.createdByUserId === userId;
                   return (
@@ -474,25 +477,27 @@ export function OperationsView() {
                       <td>{d.workSummary}</td>
                       <td className="num">{d.progressPercentDelta ?? '—'}</td>
                       <td><span className={statusBadgeClass(d.status)}>{d.status}</span></td>
-                      <td>
-                        <div className="btn-group">
-                          {d.status === 'Draft' && (
-                            <button type="button" className="btn btn-sm" onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/dprs/${d.id}/submit`, { method: 'POST' }), `DPR ${d.reportDate} submitted.`)}>
-                              Submit
-                            </button>
-                          )}
-                          {d.status === 'Submitted' && isManagement && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-success"
-                              disabled={isMaker}
-                              onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/dprs/${d.id}/verify`, { method: 'POST' }), `DPR ${d.reportDate} verified.`)}
-                            >
-                              <CheckCircle2 size={13} /> Verify
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                      {canFieldWrite && (
+                        <td>
+                          <div className="btn-group">
+                            {d.status === 'Draft' && (
+                              <button type="button" className="btn btn-sm" onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/dprs/${d.id}/submit`, { method: 'POST' }), `DPR ${d.reportDate} submitted.`)}>
+                                Submit
+                              </button>
+                            )}
+                            {d.status === 'Submitted' && isManagement && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-success"
+                                disabled={isMaker}
+                                onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/dprs/${d.id}/verify`, { method: 'POST' }), `DPR ${d.reportDate} verified.`)}
+                              >
+                                <CheckCircle2 size={13} /> Verify
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -544,12 +549,12 @@ export function OperationsView() {
                   <th>Severity</th>
                   <th>Assigned To</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {canFieldWrite && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {snags.length === 0 ? (
-                  <tr><td colSpan={6} className="empty-state">No snags raised.</td></tr>
+                  <tr><td colSpan={canFieldWrite ? 6 : 5} className="empty-state">No snags raised.</td></tr>
                 ) : snags.map((s) => (
                   <tr key={s.id}>
                     <td className="mono">{s.snagNumber}</td>
@@ -557,33 +562,35 @@ export function OperationsView() {
                     <td><span className={statusBadgeClass(s.severity)}>{s.severity}</span></td>
                     <td>{s.assignedContractorName ?? 'Unassigned'}</td>
                     <td><span className={statusBadgeClass(s.status)}>{s.status}</span></td>
-                    <td>
-                      <div className="btn-group">
-                        {(s.status === 'Open' || s.status === 'Assigned' || s.status === 'Reopened') && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() =>
-                              void runAction(
-                                () => apiRequest(`/api/sites/${selectedSiteId}/snags/${s.id}/rectify`, { method: 'PATCH', body: JSON.stringify({ resolutionNotes: 'Rectified on site' }) }),
-                                `${s.snagNumber} marked Rectified.`
-                              )
-                            }
-                          >
-                            Mark Rectified
-                          </button>
-                        )}
-                        {s.status === 'Rectified' && isManagement && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-success"
-                            onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/snags/${s.id}/verify`, { method: 'PATCH' }), `${s.snagNumber} verified.`)}
-                          >
-                            Verify
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                    {canFieldWrite && (
+                      <td>
+                        <div className="btn-group">
+                          {(s.status === 'Open' || s.status === 'Assigned' || s.status === 'Reopened') && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                void runAction(
+                                  () => apiRequest(`/api/sites/${selectedSiteId}/snags/${s.id}/rectify`, { method: 'PATCH', body: JSON.stringify({ resolutionNotes: 'Rectified on site' }) }),
+                                  `${s.snagNumber} marked Rectified.`
+                                )
+                              }
+                            >
+                              Mark Rectified
+                            </button>
+                          )}
+                          {s.status === 'Rectified' && isManagement && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-success"
+                              onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/snags/${s.id}/verify`, { method: 'PATCH' }), `${s.snagNumber} verified.`)}
+                            >
+                              Verify
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

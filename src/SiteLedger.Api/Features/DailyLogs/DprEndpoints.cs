@@ -317,8 +317,9 @@ public static class DprEndpoints
             if (dpr.Status != DprStatus.Submitted)
                 return Results.Conflict(new { error = "Only Submitted DPRs can be verified." });
 
-            if (dpr.CreatedByUserId == tenant.UserId)
+            if (dpr.CreatedByUserId == tenant.UserId && tenant.Role != UserRole.Owner)
                 return Results.Conflict(new { error = "Maker-Checker violation: you cannot verify a DPR you created." });
+
 
             dpr.Status = DprStatus.Verified;
             dpr.VerifiedByUserId = tenant.UserId;

@@ -8,22 +8,26 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using QuestPDF.Infrastructure;
 using Scalar.AspNetCore;
 using SiteLedger.Api.Domain;
+using SiteLedger.Api.Features.Access;
+using SiteLedger.Api.Features.Audit;
 using SiteLedger.Api.Features.Auth;
 using SiteLedger.Api.Features.Boq;
-using SiteLedger.Api.Features.Documents;
-using SiteLedger.Api.Features.Sites;
-using SiteLedger.Api.Infrastructure;
 using SiteLedger.Api.Features.Contractors;
 using SiteLedger.Api.Features.DailyLogs;
-using SiteLedger.Api.Features.Muster;
-using SiteLedger.Api.Features.Snags;
+using SiteLedger.Api.Features.Documents;
+using SiteLedger.Api.Features.Exports;
 using SiteLedger.Api.Features.Finance;
 using SiteLedger.Api.Features.Materials;
-using QuestPDF.Infrastructure;
-using SiteLedger.Api.Features.Audit;
-using SiteLedger.Api.Features.Exports;
+using SiteLedger.Api.Features.Muster;
+using SiteLedger.Api.Features.Procurement;
+using SiteLedger.Api.Features.Projects;
+using SiteLedger.Api.Features.Sites;
+using SiteLedger.Api.Features.Snags;
+using SiteLedger.Api.Infrastructure;
+using SiteLedger.Api.Features.Hr;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -91,20 +95,34 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(PolicyNames.OwnerOnly, p => p.RequireRole(nameof(UserRole.Owner)))
-    .AddPolicy(PolicyNames.Management, p => p.RequireRole(nameof(UserRole.Owner), nameof(UserRole.ProjectManager)))
-    .AddPolicy(PolicyNames.FinanceOrOwner, p => p.RequireRole(nameof(UserRole.Owner), nameof(UserRole.Accountant)))
+    .AddPolicy(PolicyNames.OwnerOnly, p => p.RequireRole(
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin)))
+    .AddPolicy(PolicyNames.Management, p => p.RequireRole(
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
+        nameof(UserRole.ProjectManager)))
+    .AddPolicy(PolicyNames.FinanceOrOwner, p => p.RequireRole(
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
+        nameof(UserRole.Accountant)))
     .AddPolicy(PolicyNames.FieldWrite, p => p.RequireRole(
         nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
+        nameof(UserRole.ProjectManager),
+        nameof(UserRole.SiteEngineer)))
+    .AddPolicy(PolicyNames.StoreWrite, p => p.RequireRole(
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
         nameof(UserRole.ProjectManager),
         nameof(UserRole.SiteEngineer),
-        nameof(UserRole.Accountant),
-        nameof(UserRole.Storekeeper)))
+        nameof(UserRole.Storekeeper),
+        nameof(UserRole.PurchaseManager)))
     .AddPolicy(PolicyNames.FinanceView, p => p.RequireRole(
-    nameof(UserRole.Owner),
-    nameof(UserRole.ProjectManager),
-    nameof(UserRole.Accountant)));
-
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
+        nameof(UserRole.ProjectManager),
+        nameof(UserRole.Accountant)));
 
 builder.Services.Configure<S3Options>(builder.Configuration.GetSection(S3Options.SectionName));
 builder.Services.AddSingleton<IAmazonS3>(sp =>
@@ -122,6 +140,8 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
 });
 builder.Services.AddSingleton<IObjectStorageService, S3StorageService>();
 builder.Services.AddHostedService<PendingUploadCleanupService>();
+builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection("WhatsApp"));
+builder.Services.AddHttpClient<WhatsAppCloudService>();
 
 var app = builder.Build();
 
@@ -188,5 +208,10 @@ app.MapProcurementEndpoints();
 app.MapInventoryEndpoints();
 app.MapExportEndpoints();
 app.MapAuditEndpoints();
+app.MapProjectEndpoints();
+app.MapExpenseCategoryEndpoints();
+app.MapRbacEndpoints();
+app.MapVendorEndpoints();
+app.MapEmployeeEndpoints();
 
 app.Run();

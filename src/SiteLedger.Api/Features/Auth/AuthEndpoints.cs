@@ -24,6 +24,8 @@ public sealed record CreateUserRequest(
     string? Mobile,
     string Password,
     UserRole Role);
+public sealed record UpdateUserStatusRequest(bool IsActive);
+public sealed record ResetUserPasswordRequest(string NewPassword);
 
 public sealed class RegisterCompanyValidator : AbstractValidator<RegisterCompanyRequest>
 {
@@ -60,6 +62,13 @@ public sealed class CreateUserValidator : AbstractValidator<CreateUserRequest>
         RuleFor(x => x.Password).MinimumLength(8).MaximumLength(128);
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Role).IsInEnum();
+    }
+}
+public sealed class ResetUserPasswordValidator : AbstractValidator<ResetUserPasswordRequest>
+{
+    public ResetUserPasswordValidator()
+    {
+        RuleFor(x => x.NewPassword).MinimumLength(8).MaximumLength(128);
     }
 }
 
@@ -361,6 +370,55 @@ public static class AuthEndpoints
                 role = user.Role.ToString(),
                 user.IsActive
             });
+        }).RequireAuthorization(PolicyNames.OwnerOnly);
+        group.MapPatch("/users/{userId:guid}/status", async (
+            Guid userId,
+            UpdateUserStatusRequest req,
+            ITenantContext tenant,
+            SiteLedgerDbContext db,
+            CancellationToken ct) =>
+        {
+            if (userId == tenant.UserId && !req.IsActive)
+                return Results.Conflict(new { error = "You cannot deactivate your own account." });
+
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NotFound();
+
+            user.IsActive = req.IsActive;
+            await db.SaveChangesAsync(ct);
+
+            if (!req.IsActive)
+            {
+                await db.RefreshTokens
+                    .Where(t => t.UserId == user.Id && t.RevokedAtUtc == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, DateTime.UtcNow), ct);
+            }
+
+            return Results.Ok(new { user.Id, user.EmployeeCode, user.IsActive });
+        }).RequireAuthorization(PolicyNames.OwnerOnly);
+
+        group.MapPost("/users/{userId:guid}/reset-password", async (
+            Guid userId,
+            ResetUserPasswordRequest req,
+            IValidator<ResetUserPasswordRequest> validator,
+            SiteLedgerDbContext db,
+            IPasswordHasher<AppUser> hasher,
+            CancellationToken ct) =>
+        {
+            var err = await ValidationExtensions.ValidateRequestAsync(req, validator, ct);
+            if (err is not null) return err;
+
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+            if (user is null) return Results.NotFound();
+
+            user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
+            await db.SaveChangesAsync(ct);
+
+            await db.RefreshTokens
+                .Where(t => t.UserId == user.Id && t.RevokedAtUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, DateTime.UtcNow), ct);
+
+            return Results.Ok(new { user.Id, user.EmployeeCode });
         }).RequireAuthorization(PolicyNames.OwnerOnly);
 
         return app;

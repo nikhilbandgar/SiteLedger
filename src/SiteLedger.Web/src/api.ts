@@ -201,3 +201,11 @@ export async function openProtectedFile(path: string, fallbackName: string): Pro
   }
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+export async function fetchProtectedBlob(path: string): Promise<Blob> {
+  // Reuse the same authenticated fetch logic already inside downloadProtectedFile(path, filename)
+  // and return `await res.blob()` instead of creating an <a> download element.
+  const res = await fetchProtectedResponse(path);
+  return await res.blob();
+  
+}

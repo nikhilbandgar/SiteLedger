@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Download, FileText, Plus, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileText, MessageCircle, Plus, X, XCircle } from 'lucide-react';
 import { apiRequest, downloadProtectedFile } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatMoney, makeRef, statusBadgeClass, todayIso } from '../format';
@@ -15,13 +15,17 @@ import {
   type SiteExpenseItem,
   type WorkOrderItem
 } from '../types';
+import { formatWhatsAppBillMessage } from '../whatsapp';
 import {
   CreateAdvanceModal,
   CreateClientInvoiceModal,
   CreateRaBillModal,
   PayRaBillModal,
   RecordClientReceiptModal,
-  ReleaseRetentionModal
+  ReleaseRetentionModal,
+  WhatsAppShareModal,
+  type CreatedAdvanceInfo,
+  type WhatsAppSharePayload
 } from './FinanceModals';
 
 type FinanceTab = 'bills' | 'advances' | 'expenses' | 'invoices' | 'ledger';
@@ -61,6 +65,7 @@ export function FinanceDashboard() {
 
   const [showNewInvoice, setShowNewInvoice] = useState(false);
   const [rcptInvoice, setRcptInvoice] = useState<ClientInvoiceItem | null>(null);
+  const [waPayload, setWaPayload] = useState<WhatsAppSharePayload | null>(null);
 
   // Site Expense modal
   const [showNewExp, setShowNewExp] = useState(false);
@@ -138,6 +143,108 @@ export function FinanceDashboard() {
     if (nextTab) setSubTab(nextTab);
     setNotice(message);
     void loadAll();
+  }
+
+  const companyLabel = session?.company.name ?? 'SiteLedger';
+  const siteLabel = selectedSite ? `${selectedSite.siteCode} — ${selectedSite.name}` : 'Site';
+
+  function openInvoiceWhatsApp(inv: ClientInvoiceItem) {
+    if (!selectedSiteId) return;
+    setWaPayload({
+      title: `Share Client Invoice — ${inv.invoiceNumber}`,
+      subtitle: `${inv.milestoneTitle} · ${inv.status}`,
+      defaultPhone: selectedSite?.clientContactPhone ?? '',
+      defaultMessage: formatWhatsAppBillMessage({
+        companyName: companyLabel,
+        siteLabel,
+        docTitle: inv.status === 'Paid' ? 'PAYMENT RECEIPT & TAX INVOICE' : 'CLIENT TAX INVOICE',
+        docNumber: inv.invoiceNumber,
+        partyLabel: 'Milestone',
+        partyName: inv.milestoneTitle,
+        amount: formatMoney(inv.totalAmount, cur),
+        status: inv.status,
+        date: inv.invoiceDate,
+        extraLines: [
+          ...(selectedSite?.clientName ? [`Client: ${selectedSite.clientName}`] : []),
+          `Received: ${formatMoney(inv.receivedAmount, cur)}`,
+          `Balance Due: ${formatMoney(inv.outstandingAmount, cur)}`,
+          ...(inv.dueDate ? [`Due Date: ${inv.dueDate}`] : [])
+        ]
+      }),
+      pdfUrl: `/api/sites/${selectedSiteId}/exports/client-invoices/${inv.id}/pdf`,
+      pdfFilename: `${inv.invoiceNumber}.pdf`
+    });
+  }
+
+  function openExpenseWhatsApp(ex: SiteExpenseItem) {
+    if (!selectedSiteId) return;
+    setWaPayload({
+      title: `Share Site Expense — ${ex.expenseNumber}`,
+      subtitle: `${ex.costHead} · ${ex.status}`,
+      defaultPhone: '',
+      defaultMessage: formatWhatsAppBillMessage({
+        companyName: companyLabel,
+        siteLabel,
+        docTitle: 'SITE EXPENSE VOUCHER',
+        docNumber: ex.expenseNumber,
+        partyLabel: 'Vendor / Payee',
+        partyName: ex.vendorName ?? 'Direct / Petty Expense',
+        amount: formatMoney(ex.amount, cur),
+        status: ex.status,
+        date: ex.expenseDate,
+        extraLines: [
+          `Cost Head: ${ex.costHead}`,
+          `Mode: ${ex.paymentMode}`,
+          `Description: ${ex.description}`
+        ]
+      }),
+      pdfUrl: `/api/sites/${selectedSiteId}/exports/expenses/${ex.id}/pdf`,
+      pdfFilename: `${ex.expenseNumber}.pdf`
+    });
+  }
+
+  function openAdvanceWhatsApp(adv: {
+    id: string;
+    voucherNumber: string;
+    paidDate: string;
+    contractorName: string;
+    contractorPhone?: string | null;
+    workOrderNumber?: string | null;
+    amount: number;
+    paymentMode: string;
+    paymentReference?: string | null;
+    notes?: string | null;
+  }) {
+    if (!selectedSiteId) return;
+    setWaPayload({
+      title: `Share Advance Voucher — ${adv.voucherNumber}`,
+      subtitle: `${adv.contractorName} · ${formatMoney(adv.amount, cur)}`,
+      defaultPhone: adv.contractorPhone ?? '',
+      defaultMessage: formatWhatsAppBillMessage({
+        companyName: companyLabel,
+        siteLabel,
+        docTitle: 'ADVANCE PAYMENT VOUCHER',
+        docNumber: adv.voucherNumber,
+        partyLabel: 'Contractor',
+        partyName: adv.contractorName,
+        amount: formatMoney(adv.amount, cur),
+        status: 'Paid',
+        date: adv.paidDate,
+        extraLines: [
+          `Work Order: ${adv.workOrderNumber ?? 'General Advance'}`,
+          `Payment Mode: ${adv.paymentMode}`,
+          ...(adv.paymentReference ? [`Ref / UTR: ${adv.paymentReference}`] : []),
+          ...(adv.notes ? [`Notes: ${adv.notes}`] : [])
+        ]
+      }),
+      pdfUrl: `/api/sites/${selectedSiteId}/exports/advances/${adv.id}/pdf`,
+      pdfFilename: `${adv.voucherNumber}.pdf`
+    });
+  }
+
+  function handleAdvancePaid(msg: string, info: CreatedAdvanceInfo) {
+    handleModalCreated(msg, 'advances');
+    openAdvanceWhatsApp(info);
   }
 
   async function handleRejectBillSubmit(e: FormEvent) {
@@ -404,8 +511,8 @@ export function FinanceDashboard() {
                             <button
                               type="button"
                               className="btn btn-sm btn-primary"
-                              disabled={busy || isMaker}
-                              title={isMaker ? 'Maker cannot verify own bill' : 'Verify bill'}
+                              disabled={busy || (isMaker && !isOwner)}
+                              title={isMaker && !isOwner ? 'Maker cannot verify own bill' : 'Verify bill'}
                               onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/verify`, { method: 'POST' }), `${b.billNumber} verified.`)}
                             >
                               <CheckCircle2 size={13} /> Verify
@@ -415,8 +522,8 @@ export function FinanceDashboard() {
                             <button
                               type="button"
                               className="btn btn-sm btn-success"
-                              disabled={busy || isMaker}
-                              title={isMaker ? 'Maker cannot approve own bill' : 'Approve & post to ledger'}
+                              disabled={busy || (isMaker && !isOwner)}
+                              title={isMaker && !isOwner ? 'Maker cannot approve own bill' : 'Approve & post to ledger'}
                               onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/ra-bills/${b.id}/approve`, { method: 'POST' }), `${b.billNumber} approved & posted to ledger.`)}
                             >
                               Approve
@@ -448,6 +555,7 @@ export function FinanceDashboard() {
                           <button
                             type="button"
                             className="btn btn-sm"
+                            disabled={busy}
                             onClick={() =>
                               void runAction(
                                 () => downloadProtectedFile(`/api/sites/${selectedSiteId}/exports/ra-bills/${b.id}/pdf`, `${b.billNumber}.pdf`),
@@ -499,11 +607,12 @@ export function FinanceDashboard() {
                     <th>Mode / Ref</th>
                     <th>Notes</th>
                     <th className="num">Amount</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {advances.length === 0 ? (
-                    <tr><td colSpan={6} className="empty-state">No contractor advances recorded yet.</td></tr>
+                    <tr><td colSpan={7} className="empty-state">No contractor advances recorded yet.</td></tr>
                   ) : advances.map((a) => (
                     <tr key={a.id}>
                       <td className="mono">{a.voucherNumber}</td>
@@ -518,6 +627,31 @@ export function FinanceDashboard() {
                       </td>
                       <td>{a.notes ?? '—'}</td>
                       <td className="num"><strong>{formatMoney(a.amount, cur)}</strong></td>
+                      <td>
+                        <div className="btn-group">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(
+                                () => downloadProtectedFile(`/api/sites/${selectedSiteId}/exports/advances/${a.id}/pdf`, `${a.voucherNumber}.pdf`),
+                                `Downloaded ${a.voucherNumber}.pdf`
+                              )
+                            }
+                          >
+                            <FileText size={13} /> PDF
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-success"
+                            disabled={busy}
+                            onClick={() => openAdvanceWhatsApp(a)}
+                          >
+                            <MessageCircle size={13} /> WhatsApp
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -563,17 +697,40 @@ export function FinanceDashboard() {
                         <td className="num">{formatMoney(ex.amount, cur)}</td>
                         <td><span className={statusBadgeClass(ex.status)}>{ex.status}</span></td>
                         <td>
-                          {ex.status === 'PendingApproval' && isFinance && (
+                          <div className="btn-group">
+                            {ex.status === 'PendingApproval' && isFinance && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-success"
+                                disabled={busy || (isMaker && !isOwner)}
+                                title={isMaker && !isOwner ? 'Maker cannot approve own expense' : 'Approve'}
+                                onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/expenses/${ex.id}/approve`, { method: 'POST' }), `${ex.expenseNumber} approved.`)}
+                              >
+                                Approve
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="btn btn-sm btn-success"
-                              disabled={busy || isMaker}
-                              title={isMaker ? 'Maker cannot approve own expense' : 'Approve'}
-                              onClick={() => void runAction(() => apiRequest(`/api/sites/${selectedSiteId}/expenses/${ex.id}/approve`, { method: 'POST' }), `${ex.expenseNumber} approved.`)}
+                              className="btn btn-sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(
+                                  () => downloadProtectedFile(`/api/sites/${selectedSiteId}/exports/expenses/${ex.id}/pdf`, `${ex.expenseNumber}.pdf`),
+                                  `Downloaded ${ex.expenseNumber}.pdf`
+                                )
+                              }
                             >
-                              Approve
+                              <FileText size={13} /> PDF
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={busy}
+                              onClick={() => openExpenseWhatsApp(ex)}
+                            >
+                              <MessageCircle size={13} /> WhatsApp
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -631,6 +788,29 @@ export function FinanceDashboard() {
                               Record Receipt
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(
+                                () => downloadProtectedFile(`/api/sites/${selectedSiteId}/exports/client-invoices/${inv.id}/pdf`, `${inv.invoiceNumber}.pdf`),
+                                `Downloaded ${inv.invoiceNumber}.pdf`
+                              )
+                            }
+                          >
+                            <FileText size={13} /> PDF
+                          </button>
+                          {inv.status !== 'Voided' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-success"
+                              disabled={busy}
+                              onClick={() => openInvoiceWhatsApp(inv)}
+                            >
+                              <MessageCircle size={13} /> WhatsApp
+                            </button>
+                          )}
                           {isOwner && inv.status === 'Issued' && inv.receivedAmount === 0 && (
                             <button
                               type="button"
@@ -686,6 +866,8 @@ export function FinanceDashboard() {
         <CreateRaBillModal
           siteId={selectedSiteId}
           workOrders={workOrders}
+          advances={advances}
+          bills={bills}
           docs={docs}
           onClose={() => setShowNewBill(false)}
           onCreated={(msg) => handleModalCreated(msg, 'bills')}
@@ -708,6 +890,7 @@ export function FinanceDashboard() {
           workOrders={workOrders}
           onClose={() => setShowAdvance(false)}
           onCreated={(msg) => handleModalCreated(msg, 'advances')}
+          onPaid={handleAdvancePaid}
         />
       )}
 
@@ -735,6 +918,17 @@ export function FinanceDashboard() {
           invoice={rcptInvoice}
           onClose={() => setRcptInvoice(null)}
           onCreated={(msg) => handleModalCreated(msg, 'invoices')}
+        />
+      )}
+
+      {waPayload && (
+        <WhatsAppShareModal
+          payload={waPayload}
+          onClose={() => setWaPayload(null)}
+          onDone={(msg) => {
+            setWaPayload(null);
+            setNotice(msg);
+          }}
         />
       )}
 

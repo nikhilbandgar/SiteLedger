@@ -17,6 +17,16 @@ public sealed partial class SiteLedgerDbContext(
     public DbSet<UserSiteAssignment> UserSiteAssignments => Set<UserSiteAssignment>();
     public DbSet<BoqItem> BoqItems => Set<BoqItem>();
     public DbSet<SiteDocument> SiteDocuments => Set<SiteDocument>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMilestone> ProjectMilestones => Set<ProjectMilestone>();
+    public DbSet<ProjectAssignment> ProjectAssignments => Set<ProjectAssignment>();
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<ModulePermission> ModulePermissions => Set<ModulePermission>();
+    public DbSet<Vendor> Vendors => Set<Vendor>();
+    public DbSet<VendorQuotation> VendorQuotations => Set<VendorQuotation>();
+    public DbSet<VendorQuotationLine> VendorQuotationLines => Set<VendorQuotationLine>();
+    public DbSet<VendorInvoice> VendorInvoices => Set<VendorInvoice>();
+    public DbSet<VendorPayment> VendorPayments => Set<VendorPayment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -98,6 +108,7 @@ public sealed partial class SiteLedgerDbContext(
             e.Property(x => x.SiteCode).HasMaxLength(32).IsRequired();
             e.Property(x => x.Name).HasMaxLength(160).IsRequired();
             e.Property(x => x.ClientName).HasMaxLength(160);
+            e.Property(x => x.ClientContactPhone).HasMaxLength(20);
             e.Property(x => x.Location).HasMaxLength(250);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
             e.Property(x => x.ApprovedBudget).HasPrecision(18, 2);
@@ -174,9 +185,15 @@ public sealed partial class SiteLedgerDbContext(
         ConfigurePhase3(modelBuilder);
         ConfigurePhase4(modelBuilder);
         ConfigurePhase5(modelBuilder);
+        ConfigurePhase6(modelBuilder);
+        ConfigurePhase7(modelBuilder);
+        ConfigurePhase8(modelBuilder);
     }
     partial void ConfigurePhase2(ModelBuilder modelBuilder);
     partial void ConfigurePhase3(ModelBuilder modelBuilder);
     partial void ConfigurePhase4(ModelBuilder modelBuilder);
     partial void ConfigurePhase5(ModelBuilder modelBuilder);
+    partial void ConfigurePhase6(ModelBuilder modelBuilder);
+    partial void ConfigurePhase7(ModelBuilder modelBuilder);
+    partial void ConfigurePhase8(ModelBuilder modelBuilder);
 }

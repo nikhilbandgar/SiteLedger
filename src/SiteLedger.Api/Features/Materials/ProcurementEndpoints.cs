@@ -14,6 +14,7 @@ public sealed record CreateRequisitionRequest(
     string? Purpose,
     List<RequisitionLineInput> Lines);
 public sealed record RejectRequisitionRequest(string Reason);
+public sealed record RejectPurchaseOrderRequest(string Reason);
 
 public sealed record PurchaseOrderLineInput(Guid MaterialId, decimal OrderedQuantity, decimal UnitRate);
 public sealed record CreatePurchaseOrderRequest(
@@ -26,7 +27,9 @@ public sealed record CreatePurchaseOrderRequest(
     string? SupplierGstNumber,
     decimal GstPercent,
     string? Notes,
-    List<PurchaseOrderLineInput> Lines);
+    List<PurchaseOrderLineInput> Lines,
+    Guid? VendorId = null,
+    Guid? QuotationId = null);
 
 public sealed record GrnLineInput(
     Guid? PurchaseOrderLineId,
@@ -65,7 +68,9 @@ public sealed class CreatePurchaseOrderValidator : AbstractValidator<CreatePurch
     public CreatePurchaseOrderValidator()
     {
         RuleFor(x => x.PoNumber).NotEmpty().MaximumLength(40);
-        RuleFor(x => x.SupplierName).NotEmpty().MaximumLength(160);
+        RuleFor(x => x.SupplierName).MaximumLength(160);
+        RuleFor(x => x.SupplierName).NotEmpty().When(x => !x.VendorId.HasValue)
+            .WithMessage("Select a Vendor or enter SupplierName.");
         RuleFor(x => x.GstPercent).InclusiveBetween(0m, 28m);
         RuleFor(x => x.Lines).NotEmpty();
         RuleForEach(x => x.Lines).ChildRules(l =>
@@ -95,6 +100,14 @@ public sealed class CreateGrnValidator : AbstractValidator<CreateGrnRequest>
 
 public static class ProcurementEndpoints
 {
+    private static readonly string[] PoManageRoles =
+    [
+        nameof(UserRole.Owner),
+        nameof(UserRole.SuperAdmin),
+        nameof(UserRole.ProjectManager),
+        nameof(UserRole.PurchaseManager)
+    ];
+
     public static IEndpointRouteBuilder MapProcurementEndpoints(this IEndpointRouteBuilder app)
     {
         // --- 1. Purchase Requisitions (PR) ---
@@ -235,7 +248,7 @@ public static class ProcurementEndpoints
                 pr.RequisitionNumber,
                 status = pr.Status.ToString()
             });
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         prs.MapPost("/{reqId:guid}/submit", async (
             Guid siteId,
@@ -259,9 +272,9 @@ public static class ProcurementEndpoints
             await db.SaveChangesAsync(ct);
 
             return Results.Ok(new { pr.Id, pr.RequisitionNumber, status = pr.Status.ToString() });
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
-        // Maker-Checker: requester cannot approve their own PR
+        // Maker-Checker: requester cannot approve their own PR (Owner / SuperAdmin override)
         prs.MapPost("/{reqId:guid}/approve", async (
             Guid siteId,
             Guid reqId,
@@ -279,7 +292,7 @@ public static class ProcurementEndpoints
             if (pr.Status != MaterialRequisitionStatus.Submitted)
                 return Results.Conflict(new { error = "Only Submitted requisitions can be approved." });
 
-            if (pr.RequestedByUserId == tenant.UserId)
+            if (pr.RequestedByUserId == tenant.UserId && tenant.Role is not (UserRole.Owner or UserRole.SuperAdmin))
                 return Results.Conflict(new { error = "Maker-Checker violation: you cannot approve a requisition you created." });
 
             pr.Status = MaterialRequisitionStatus.Approved;
@@ -297,7 +310,7 @@ public static class ProcurementEndpoints
             }
 
             return Results.Ok(new { pr.Id, pr.RequisitionNumber, status = pr.Status.ToString(), pr.ApprovedAtUtc });
-        }).RequireAuthorization(PolicyNames.Management);
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
 
         prs.MapPost("/{reqId:guid}/reject", async (
             Guid siteId,
@@ -322,7 +335,7 @@ public static class ProcurementEndpoints
             await db.SaveChangesAsync(ct);
 
             return Results.Ok(new { pr.Id, pr.RequisitionNumber, status = pr.Status.ToString() });
-        }).RequireAuthorization(PolicyNames.Management);
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
 
         // --- 2. Purchase Orders (PO) ---
         var pos = app.MapGroup("/api/sites/{siteId:guid}/purchase-orders")
@@ -332,6 +345,7 @@ public static class ProcurementEndpoints
         pos.MapGet("/", async (
             Guid siteId,
             PurchaseOrderStatus? status,
+            Guid? vendorId,
             SiteLedgerDbContext db,
             SiteAccessService access,
             CancellationToken ct) =>
@@ -341,6 +355,7 @@ public static class ProcurementEndpoints
 
             var query = db.PurchaseOrders.AsNoTracking().Where(p => p.SiteId == siteId);
             if (status.HasValue) query = query.Where(p => p.Status == status.Value);
+            if (vendorId.HasValue) query = query.Where(p => p.VendorId == vendorId.Value);
 
             var items = await query
                 .OrderByDescending(p => p.OrderDate)
@@ -349,6 +364,12 @@ public static class ProcurementEndpoints
                 {
                     p.Id,
                     p.PoNumber,
+                    p.RequisitionId,
+                    requisitionNumber = p.Requisition != null ? p.Requisition.RequisitionNumber : null,
+                    p.VendorId,
+                    vendorCode = p.Vendor != null ? p.Vendor.VendorCode : null,
+                    p.QuotationId,
+                    quotationNumber = p.Quotation != null ? p.Quotation.QuotationNumber : null,
                     p.OrderDate,
                     p.ExpectedDeliveryDate,
                     p.SupplierName,
@@ -357,6 +378,10 @@ public static class ProcurementEndpoints
                     p.GstAmount,
                     p.TotalAmount,
                     status = p.Status.ToString(),
+                    p.CreatedByUserId,
+                    p.ApprovedByUserId,
+                    p.ApprovedAtUtc,
+                    p.RejectionReason,
                     lineCount = p.Lines.Count,
                     grnCount = p.Grns.Count
                 })
@@ -382,6 +407,11 @@ public static class ProcurementEndpoints
                     p.Id,
                     p.PoNumber,
                     p.RequisitionId,
+                    requisitionNumber = p.Requisition != null ? p.Requisition.RequisitionNumber : null,
+                    p.VendorId,
+                    vendorCode = p.Vendor != null ? p.Vendor.VendorCode : null,
+                    p.QuotationId,
+                    quotationNumber = p.Quotation != null ? p.Quotation.QuotationNumber : null,
                     p.OrderDate,
                     p.ExpectedDeliveryDate,
                     p.SupplierName,
@@ -393,6 +423,10 @@ public static class ProcurementEndpoints
                     p.TotalAmount,
                     status = p.Status.ToString(),
                     p.Notes,
+                    p.CreatedByUserId,
+                    p.ApprovedByUserId,
+                    p.ApprovedAtUtc,
+                    p.RejectionReason,
                     p.IssuedAtUtc,
                     lines = p.Lines.Select(l => new
                     {
@@ -444,6 +478,37 @@ public static class ProcurementEndpoints
             if (validMats != matIds.Count)
                 return Results.BadRequest(new { error = "One or more active materials were not found." });
 
+            Vendor? vendor = null;
+            if (req.VendorId.HasValue)
+            {
+                vendor = await db.Vendors.AsNoTracking()
+                    .FirstOrDefaultAsync(v => v.Id == req.VendorId.Value && v.IsActive, ct);
+                if (vendor is null)
+                    return Results.BadRequest(new { error = "Active vendor not found." });
+            }
+
+            if (req.QuotationId.HasValue)
+            {
+                var quote = await db.VendorQuotations.AsNoTracking()
+                    .FirstOrDefaultAsync(q => q.SiteId == siteId && q.Id == req.QuotationId.Value, ct);
+                if (quote is null)
+                    return Results.BadRequest(new { error = "Vendor quotation not found on this site." });
+                if (quote.Status == VendorQuotationStatus.Rejected)
+                    return Results.Conflict(new { error = "Cannot create a PO from a rejected quotation." });
+                if (vendor is not null && quote.VendorId != vendor.Id)
+                    return Results.BadRequest(new { error = "Selected vendor does not match the linked quotation." });
+            }
+
+            var supplierName = string.IsNullOrWhiteSpace(req.SupplierName)
+                ? vendor!.Name
+                : req.SupplierName.Trim();
+            var supplierPhone = string.IsNullOrWhiteSpace(req.SupplierPhone)
+                ? vendor?.Phone
+                : req.SupplierPhone.Trim();
+            var supplierGst = string.IsNullOrWhiteSpace(req.SupplierGstNumber)
+                ? vendor?.Gstin
+                : req.SupplierGstNumber.Trim().ToUpperInvariant();
+
             return await FinanceHelpers.ExecuteInTransactionAsync(db, async (tx, token) =>
             {
                 var poNo = req.PoNumber.Trim().ToUpperInvariant();
@@ -471,12 +536,14 @@ public static class ProcurementEndpoints
                     CompanyId = tenant.CompanyId!.Value,
                     SiteId = siteId,
                     RequisitionId = req.RequisitionId,
+                    VendorId = vendor?.Id,
+                    QuotationId = req.QuotationId,
                     PoNumber = poNo,
                     OrderDate = req.OrderDate,
                     ExpectedDeliveryDate = req.ExpectedDeliveryDate,
-                    SupplierName = req.SupplierName.Trim(),
-                    SupplierPhone = req.SupplierPhone?.Trim(),
-                    SupplierGstNumber = req.SupplierGstNumber?.Trim().ToUpperInvariant(),
+                    SupplierName = supplierName,
+                    SupplierPhone = supplierPhone,
+                    SupplierGstNumber = supplierGst,
                     GstPercent = req.GstPercent,
                     SubTotalAmount = subTotal,
                     GstAmount = gstAmount,
@@ -517,7 +584,109 @@ public static class ProcurementEndpoints
                     status = po.Status.ToString()
                 });
             }, ct);
-        }).RequireAuthorization(PolicyNames.Management);
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
+
+        pos.MapPost("/{poId:guid}/submit", async (
+            Guid siteId,
+            Guid poId,
+            SiteLedgerDbContext db,
+            SiteAccessService access,
+            CancellationToken ct) =>
+        {
+            if (!await access.CanAccessSiteAsync(siteId, ct))
+                return Results.NotFound();
+
+            var po = await db.PurchaseOrders.FirstOrDefaultAsync(p => p.SiteId == siteId && p.Id == poId, ct);
+            if (po is null) return Results.NotFound();
+
+            if (po.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Rejected))
+                return Results.Conflict(new { error = $"Only Draft or Rejected POs can be submitted for approval (current: {po.Status})." });
+
+            po.Status = PurchaseOrderStatus.PendingApproval;
+            po.RejectionReason = null;
+            po.UpdatedAtUtc = DateTime.UtcNow;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new { error = "PO was updated concurrently; refresh and retry." });
+            }
+
+            return Results.Ok(new { po.Id, po.PoNumber, status = po.Status.ToString() });
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
+
+        pos.MapPost("/{poId:guid}/approve", async (
+            Guid siteId,
+            Guid poId,
+            ITenantContext tenant,
+            SiteLedgerDbContext db,
+            SiteAccessService access,
+            CancellationToken ct) =>
+        {
+            if (!await access.CanAccessSiteAsync(siteId, ct))
+                return Results.NotFound();
+
+            var po = await db.PurchaseOrders.FirstOrDefaultAsync(p => p.SiteId == siteId && p.Id == poId, ct);
+            if (po is null) return Results.NotFound();
+
+            if (po.Status != PurchaseOrderStatus.PendingApproval)
+                return Results.Conflict(new { error = $"Only PendingApproval POs can be approved (current: {po.Status})." });
+
+            if (po.CreatedByUserId == tenant.UserId && tenant.Role is not (UserRole.Owner or UserRole.SuperAdmin))
+                return Results.Conflict(new { error = "Maker-Checker violation: you cannot approve a PO you created." });
+
+            po.Status = PurchaseOrderStatus.Approved;
+            po.ApprovedByUserId = tenant.UserId;
+            po.ApprovedAtUtc = DateTime.UtcNow;
+            po.UpdatedAtUtc = DateTime.UtcNow;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new { error = "PO was updated concurrently; refresh and retry." });
+            }
+
+            return Results.Ok(new { po.Id, po.PoNumber, status = po.Status.ToString(), po.ApprovedAtUtc });
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
+
+        pos.MapPost("/{poId:guid}/reject", async (
+            Guid siteId,
+            Guid poId,
+            RejectPurchaseOrderRequest req,
+            SiteLedgerDbContext db,
+            SiteAccessService access,
+            CancellationToken ct) =>
+        {
+            if (!await access.CanAccessSiteAsync(siteId, ct))
+                return Results.NotFound();
+
+            var po = await db.PurchaseOrders.FirstOrDefaultAsync(p => p.SiteId == siteId && p.Id == poId, ct);
+            if (po is null) return Results.NotFound();
+
+            if (po.Status != PurchaseOrderStatus.PendingApproval)
+                return Results.Conflict(new { error = $"Only PendingApproval POs can be rejected (current: {po.Status})." });
+
+            po.Status = PurchaseOrderStatus.Rejected;
+            po.RejectionReason = string.IsNullOrWhiteSpace(req.Reason) ? "Rejected during review" : req.Reason.Trim();
+            po.UpdatedAtUtc = DateTime.UtcNow;
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new { error = "PO was updated concurrently; refresh and retry." });
+            }
+
+            return Results.Ok(new { po.Id, po.PoNumber, status = po.Status.ToString(), po.RejectionReason });
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
 
         pos.MapPost("/{poId:guid}/issue", async (
             Guid siteId,
@@ -532,16 +701,24 @@ public static class ProcurementEndpoints
             var po = await db.PurchaseOrders.FirstOrDefaultAsync(p => p.SiteId == siteId && p.Id == poId, ct);
             if (po is null) return Results.NotFound();
 
-            if (po.Status != PurchaseOrderStatus.Draft)
-                return Results.Conflict(new { error = $"Only Draft POs can be issued (current: {po.Status})." });
+            if (po.Status != PurchaseOrderStatus.Approved)
+                return Results.Conflict(new { error = $"Only Approved POs can be issued (current: {po.Status}). Submit and approve the PO first." });
 
             po.Status = PurchaseOrderStatus.Issued;
             po.IssuedAtUtc = DateTime.UtcNow;
             po.UpdatedAtUtc = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Results.Conflict(new { error = "PO was updated concurrently; refresh and retry." });
+            }
 
             return Results.Ok(new { po.Id, po.PoNumber, status = po.Status.ToString(), po.IssuedAtUtc });
-        }).RequireAuthorization(PolicyNames.Management);
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
 
         pos.MapPost("/{poId:guid}/cancel", async (
             Guid siteId,
@@ -557,18 +734,21 @@ public static class ProcurementEndpoints
                 .FirstOrDefaultAsync(p => p.SiteId == siteId && p.Id == poId, ct);
             if (po is null) return Results.NotFound();
 
-            if (po.Status is not (PurchaseOrderStatus.Draft or PurchaseOrderStatus.Issued) ||
-                po.Lines.Any(l => l.ReceivedQuantity > 0m))
-            {
-                return Results.Conflict(new { error = "Only Draft or Issued POs with zero received quantity can be cancelled." });
-            }
+            var cancellable = po.Status is PurchaseOrderStatus.Draft
+                or PurchaseOrderStatus.PendingApproval
+                or PurchaseOrderStatus.Approved
+                or PurchaseOrderStatus.Issued
+                or PurchaseOrderStatus.Rejected;
+
+            if (!cancellable || po.Lines.Any(l => l.ReceivedQuantity > 0m))
+                return Results.Conflict(new { error = "Only unreceived POs can be cancelled." });
 
             po.Status = PurchaseOrderStatus.Cancelled;
             po.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
             return Results.Ok(new { po.Id, po.PoNumber, status = po.Status.ToString() });
-        }).RequireAuthorization(PolicyNames.Management);
+        }).RequireAuthorization(p => p.RequireRole(PoManageRoles));
 
         // --- 3. Goods Receipt Notes (GRN) ---
         var grns = app.MapGroup("/api/sites/{siteId:guid}/grns")
@@ -784,7 +964,7 @@ public static class ProcurementEndpoints
                     alreadyProcessed = false
                 });
             }, ct);
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         return app;
     }

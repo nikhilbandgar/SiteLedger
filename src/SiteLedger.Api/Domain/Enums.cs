@@ -6,8 +6,11 @@ public enum UserRole
     ProjectManager = 2,
     SiteEngineer = 3,
     Accountant = 4,
-    Storekeeper = 5,
-    ClientViewer = 6
+    Storekeeper = 5, // Displayed as Store Manager in UI
+    ClientViewer = 6,
+    SuperAdmin = 7,
+    PurchaseManager = 8,
+    HrAdmin = 9
 }
 
 public enum SiteStatus
@@ -161,14 +164,7 @@ public enum MaterialRequisitionStatus
     ConvertedToPo = 4
 }
 
-public enum PurchaseOrderStatus
-{
-    Draft = 0,
-    Issued = 1,
-    PartiallyReceived = 2,
-    Received = 3,
-    Cancelled = 4
-}
+
 
 public enum StockMovementType
 {
@@ -190,4 +186,15 @@ public enum AuditScope
 {
     FinanceLedger = 1,
     StockLedger = 2
+}
+public enum PurchaseOrderStatus
+{
+    Draft = 0,
+    Issued = 1,
+    PartiallyReceived = 2,
+    Received = 3,
+    Cancelled = 4,
+    PendingApproval = 5,
+    Approved = 6,
+    Rejected = 7
 }

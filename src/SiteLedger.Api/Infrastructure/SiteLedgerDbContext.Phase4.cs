@@ -127,6 +127,10 @@ public sealed partial class SiteLedgerDbContext
             e.HasOne(x => x.Requisition).WithMany().HasForeignKey(x => x.RequisitionId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(FilterNames.Tenant, x => x.CompanyId == CurrentCompanyId);
             e.HasQueryFilter(FilterNames.SoftDelete, x => !x.IsDeleted);
+            e.Property(x => x.RejectionReason).HasMaxLength(400);
+            e.HasIndex(x => new { x.CompanyId, x.VendorId });
+            e.HasOne(x => x.Vendor).WithMany().HasForeignKey(x => x.VendorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Quotation).WithMany().HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PurchaseOrderLine>(e =>

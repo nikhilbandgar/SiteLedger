@@ -24,6 +24,7 @@ export function SitesModal({ onClose }: SitesModalProps) {
   const [siteCode, setSiteCode] = useState('');
   const [name, setName] = useState('');
   const [clientName, setClientName] = useState('');
+  const [clientContactPhone, setClientContactPhone] = useState('');
   const [location, setLocation] = useState('');
   const [status, setStatus] = useState(1);
   const [approvedBudget, setApprovedBudget] = useState('0');
@@ -50,6 +51,7 @@ export function SitesModal({ onClose }: SitesModalProps) {
     setSiteCode('');
     setName('');
     setClientName('');
+    setClientContactPhone('');
     setLocation('');
     setStatus(1);
     setApprovedBudget('0');
@@ -64,6 +66,7 @@ export function SitesModal({ onClose }: SitesModalProps) {
     setSiteCode(site.siteCode);
     setName(site.name);
     setClientName(site.clientName ?? '');
+    setClientContactPhone(site.clientContactPhone ?? '');
     setLocation(site.location ?? '');
     setStatus(SITE_STATUS_VALUES[site.status] ?? 1);
     setApprovedBudget(String(site.approvedBudget));
@@ -88,6 +91,7 @@ export function SitesModal({ onClose }: SitesModalProps) {
       siteCode: siteCode.trim().toUpperCase(),
       name: name.trim(),
       clientName: clientName.trim() || null,
+      clientContactPhone: clientContactPhone.trim() || null,
       location: location.trim() || null,
       status,
       approvedBudget: Number(approvedBudget || 0),
@@ -210,6 +214,17 @@ export function SitesModal({ onClose }: SitesModalProps) {
                 <input className="input" value={clientName} onChange={(e) => setClientName(e.target.value)} />
               </div>
               <div className="field">
+                <label>Client Contact / WhatsApp No.</label>
+                <input
+                  className="input"
+                  type="tel"
+                  maxLength={25}
+                  value={clientContactPhone}
+                  onChange={(e) => setClientContactPhone(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                />
+              </div>
+              <div className="field">
                 <label>Location</label>
                 <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
               </div>
@@ -268,7 +283,9 @@ export function SitesModal({ onClose }: SitesModalProps) {
                         <td className="mono">{s.siteCode}</td>
                         <td>
                           <strong>{s.name}</strong>
-                          <div className="kpi-sub">{[s.clientName, s.location].filter(Boolean).join(' · ') || '—'}</div>
+                          <div className="kpi-sub">
+                            {[s.clientName, s.clientContactPhone, s.location].filter(Boolean).join(' · ') || '—'}
+                          </div>
                         </td>
                         <td><span className={statusBadgeClass(s.status)}>{s.status}</span></td>
                         <td className="num">{formatMoney(s.approvedBudget)}</td>

@@ -141,17 +141,20 @@ textarea {
   color: #e2e8f0;
   display: flex;
   flex-direction: column;
-  padding: 16px 12px;
+  padding: 12px;
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .sidebar-brand {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px 16px;
+  padding: 4px 10px 10px;
   color: #ffffff;
   font-weight: 700;
   font-size: 17px;
@@ -159,26 +162,38 @@ textarea {
 }
 
 .sidebar-company {
+  flex-shrink: 0;
   font-size: 11px;
   color: #cbd5e1;
-  padding: 0 10px 14px;
+  padding: 0 10px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .nav-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1;
+  gap: 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nav-list::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-btn {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 12px;
+  padding: 6px 12px;
+  line-height: 1.3;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -201,15 +216,14 @@ textarea {
 }
 
 .sidebar-footer {
+  flex-shrink: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
 }
 
 .user-card {
-  padding: 6px 10px;
+  padding: 4px 10px 8px;
 }
 
 .user-card strong {
@@ -638,13 +652,15 @@ textarea {
   }
 
   .btn.mobile-menu-btn {
-  display: inline-flex;
-}
+    display: inline-flex;
+  }
 
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
+    height: 100vh;
+    height: 100dvh;
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 0.2s ease;

@@ -95,6 +95,9 @@ public sealed class Site : ITenantEntity, ISoftDeletable
     public ICollection<UserSiteAssignment> UserAssignments { get; set; } = [];
     public ICollection<BoqItem> BoqItems { get; set; } = [];
     public ICollection<SiteDocument> Documents { get; set; } = [];
+    public string? ClientContactPhone { get; set; }
+    public Guid? ProjectId { get; set; }
+    public Project? Project { get; set; }
 }
 
 public sealed class UserSiteAssignment : ITenantEntity, ISoftDeletable

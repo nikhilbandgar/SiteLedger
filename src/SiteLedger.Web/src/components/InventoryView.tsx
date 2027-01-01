@@ -998,7 +998,7 @@ export function InventoryView() {
                 {transfers.length === 0 ? (
                   <tr><td colSpan={7} className="empty-state">No inter-site transfers yet.</td></tr>
                 ) : transfers.map((t) => {
-                  const canReceiveHere = t.status === 'Dispatched' && (role === 'Owner' || role === 'Accountant' || t.toSiteId === selectedSiteId);
+                  const canReceiveHere =t.status === 'Dispatched' &&(role === 'Owner' || role === 'Accountant' || (canFieldWrite && t.toSiteId === selectedSiteId));
                   return (
                     <tr key={t.id}>
                       <td className="mono">{t.transferNumber}</td>

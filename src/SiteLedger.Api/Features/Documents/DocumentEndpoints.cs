@@ -187,7 +187,7 @@ public static partial class DocumentEndpoints
             });
         })
         .DisableAntiforgery()
-        .RequireAuthorization(PolicyNames.FieldWrite);
+        .RequireAuthorization(PolicyNames.StoreWrite);
 
         group.MapPost("/upload-url", async (
             Guid siteId,
@@ -244,7 +244,7 @@ public static partial class DocumentEndpoints
                 uploadUrl,
                 expiresAtUtc = DateTime.UtcNow.Add(ttl)
             });
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         group.MapPost("/{documentId:guid}/complete", async (
             Guid siteId,
@@ -283,7 +283,7 @@ public static partial class DocumentEndpoints
                 doc.RevisionNumber,
                 revisionStatus = doc.RevisionStatus?.ToString()
             });
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         group.MapGet("/", async (
             Guid siteId,

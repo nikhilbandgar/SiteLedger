@@ -4,7 +4,12 @@ export type UserRole =
   | 'SiteEngineer'
   | 'Accountant'
   | 'Storekeeper'
-  | 'ClientViewer';
+  | 'ClientViewer'
+  | 'Storekeeper'
+  | 'ClientViewer'
+  | 'SuperAdmin'
+  | 'PurchaseManager'
+  | 'HrAdmin';
 
 export interface CompanySummary {
   id: string;
@@ -41,6 +46,7 @@ export interface SiteItem {
   targetEndDate: string | null;
   boqItemCount: number;
   documentCount: number;
+  clientContactPhone?: string | null;
 }
 
 export interface BoqResponse {
@@ -542,10 +548,62 @@ export interface ContractorAdvanceItem {
   paidDate: string;
   contractorId: string;
   contractorName: string;
+  contractorPhone?: string | null;
   workOrderId: string | null;
   workOrderNumber: string | null;
   amount: number;
   paymentMode: string;
   paymentReference: string | null;
   notes: string | null;
+}
+
+export const USER_ROLES = [
+  { value: 1, key: 'Owner', label: 'Owner', scopeNote: 'All sites · Full control & audit sealing' },
+  { value: 2, key: 'ProjectManager', label: 'Project Manager', scopeNote: 'Assigned sites · Verify DPR, approve PR, manage WOs' },
+  { value: 3, key: 'SiteEngineer', label: 'Site Engineer (Site Manager)', scopeNote: 'Assigned sites · DPR, muster, snags, PR, GRN' },
+  { value: 4, key: 'Accountant', label: 'Accountant', scopeNote: 'All sites · Approve/pay RA bills, advances, invoices' },
+  { value: 5, key: 'Storekeeper', label: 'Storekeeper', scopeNote: 'Assigned sites · PR, GRN, consumption, transfers' },
+  { value: 6, key: 'ClientViewer', label: 'Client Viewer', scopeNote: 'Assigned sites · Read-only progress & drawings' }
+] as const;
+
+export interface SiteAssignedUser {
+  userId: string;
+  fullName: string;
+  employeeCode: string;
+  role: string;
+}
+
+export interface SiteDetailItem {
+  id: string;
+  siteCode: string;
+  name: string;
+  clientName: string | null;
+  location: string | null;
+  status: string;
+  approvedBudget: number;
+  startDate: string | null;
+  targetEndDate: string | null;
+  assignedUsers: SiteAssignedUser[];
+}
+
+export interface UserAccountItem {
+  id: string;
+  employeeCode: string;
+  fullName: string;
+  email: string | null;
+  mobile: string | null;
+  role: string;
+  isActive: boolean;
+  createdAtUtc?: string | null;
+}
+
+export interface CompanySettings {
+  displayName: string;
+  taxRegistrationNumber: string | null;
+  address: string | null;
+  contactPhone: string | null;
+  currencyCode: string;
+  defaultRetentionPercent: number;
+  defaultTdsPercent: number;
+  updatedAtUtc?: string | null;
 }

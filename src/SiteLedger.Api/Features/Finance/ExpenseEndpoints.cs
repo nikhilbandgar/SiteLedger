@@ -156,7 +156,7 @@ public static class ExpenseEndpoints
             if (expense.Status != ExpenseStatus.PendingApproval)
                 return Results.Conflict(new { error = "Only PendingApproval expenses can be approved." });
 
-            if (expense.CreatedByUserId == tenant.UserId)
+            if (expense.CreatedByUserId == tenant.UserId && tenant.Role != UserRole.Owner)
                 return Results.Conflict(new { error = "Maker-Checker violation: you cannot approve an expense you recorded." });
 
             expense.Status = ExpenseStatus.Approved;

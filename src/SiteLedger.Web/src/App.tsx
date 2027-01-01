@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAuth } from './AuthContext';
 import { Layout, type NavTab } from './components/Layout';
 import { LoginPage } from './components/LoginPage';
@@ -6,24 +7,70 @@ import { OperationsView } from './components/OperationsView';
 import { InventoryView } from './components/InventoryView';
 import { BoqAndDocsView } from './components/BoqAndDocsView';
 import { AuditView } from './components/AuditView';
-import { useState } from 'react';
+import { TeamAndAccessView } from './components/TeamAndAccessView';
+import { ProjectsView } from './components/ProjectsView';
+import { ExpenseCategoriesView } from './components/ExpenseCategoriesView';
+import { AccessMatrixView } from './components/AccessMatrixView';
+import { VendorsView } from './components/VendorsView';
+import { VendorProcurementView } from './components/VendorProcurementView';
+import { EmployeesView } from './components/EmployeesView';
 
 function AuthenticatedWorkspace() {
   const { session, selectedSiteId, loadingSites } = useAuth();
   const role = session?.user.role;
-  const canViewFinance = role === 'Owner' || role === 'ProjectManager' || role === 'Accountant';
+  const isOwner = role === 'Owner' || role === 'SuperAdmin';
+  const canViewFinance = isOwner || role === 'ProjectManager' || role === 'Accountant';
+  const canViewProcurement =
+    isOwner ||
+    role === 'ProjectManager' ||
+    role === 'PurchaseManager' ||
+    role === 'Storekeeper' ||
+    role === 'Accountant';
+    
+  const canViewEmployees =
+  isOwner ||
+  role === 'HrAdmin' ||
+  role === 'ProjectManager' ||
+  role === 'Accountant' ||
+  role === 'SiteEngineer' ||
+  role === 'Storekeeper';
 
-  const [activeTab, setActiveTab] = useState<NavTab>(canViewFinance ? 'finance' : 'operations');
+  const defaultTab: NavTab = canViewFinance
+  ? 'finance'
+  : role === 'PurchaseManager'
+    ? 'procurement'
+    : role === 'HrAdmin'
+      ? 'employees'
+      : 'operations';
+
+  const [activeTab, setActiveTab] = useState<NavTab>(defaultTab);
+
+  const isCompanyTab =
+    activeTab === 'projects' ||
+    activeTab === 'categories' ||
+    activeTab === 'vendors' ||
+    activeTab === 'access' ||
+    activeTab === 'admin' || activeTab === 'employees';
 
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab} canViewFinance={canViewFinance}>
-      {!selectedSiteId ? (
+      {isCompanyTab ? (
+        <>
+          {activeTab === 'projects' && <ProjectsView />}
+          {activeTab === 'categories' && canViewFinance && <ExpenseCategoriesView />}
+          {activeTab === 'vendors' && canViewProcurement && <VendorsView />}
+          {activeTab === 'access' && isOwner && <AccessMatrixView />}
+          {activeTab === 'admin' && <TeamAndAccessView />}
+          {activeTab === 'employees' && canViewEmployees && <EmployeesView />}
+        </>
+      ) : !selectedSiteId ? (
         <div className="card empty-state">
           {loadingSites ? 'Loading assigned sites...' : 'No construction sites are assigned to this user.'}
         </div>
       ) : (
         <>
           {activeTab === 'finance' && canViewFinance && <FinanceDashboard />}
+          {activeTab === 'procurement' && canViewProcurement && <VendorProcurementView />}
           {activeTab === 'operations' && <OperationsView />}
           {activeTab === 'inventory' && <InventoryView />}
           {activeTab === 'boq' && <BoqAndDocsView />}

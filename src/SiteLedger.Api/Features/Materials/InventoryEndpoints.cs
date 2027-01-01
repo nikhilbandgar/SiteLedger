@@ -308,7 +308,7 @@ public static class InventoryEndpoints
                     alreadyProcessed = false
                 });
             }, ct);
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         inv.MapPost("/adjustments", async (
             Guid siteId,
@@ -442,9 +442,14 @@ public static class InventoryEndpoints
 
             if (!await access.CanAccessSiteAsync(req.FromSiteId, ct))
                 return Results.NotFound();
+            var toSite = await db.Sites.AsNoTracking()
+                .Where(s => s.Id == req.ToSiteId)
+                .Select(s => new { s.SiteCode, s.Name })
+                .FirstOrDefaultAsync(ct);
 
-            if (!await db.Sites.AsNoTracking().AnyAsync(s => s.Id == req.ToSiteId, ct))
+            if (toSite is null)
                 return Results.BadRequest(new { error = "Destination site not found." });
+            
 
             var idemKey = req.IdempotencyKey.Trim();
             var existing = await db.StockTransfers.AsNoTracking()
@@ -472,6 +477,7 @@ public static class InventoryEndpoints
                     DispatchedByUserId = tenant.UserId!.Value
                 };
 
+
                 var stockRes = await InventoryHelpers.ApplyStockDeltaAsync(
                     db,
                     tenant.CompanyId!.Value,
@@ -484,7 +490,7 @@ public static class InventoryEndpoints
                     "StockTransfer",
                     transfer.Id,
                     trNo,
-                    $"Dispatched to site {req.ToSiteId}",
+                    $"Dispatched to {toSite.SiteCode} — {toSite.Name}",
                     tenant.UserId!.Value,
                     token);
 
@@ -518,7 +524,7 @@ public static class InventoryEndpoints
                     alreadyProcessed = false
                 });
             }, ct);
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         transfers.MapPost("/{transferId:guid}/receive", async (
             Guid transferId,
@@ -531,6 +537,15 @@ public static class InventoryEndpoints
             {
                 var transfer = await db.StockTransfers.FirstOrDefaultAsync(t => t.Id == transferId, token);
                 if (transfer is null) return Results.NotFound();
+                
+                var fromSite = await db.Sites.AsNoTracking()
+                    .Where(s => s.Id == transfer.FromSiteId)
+                    .Select(s => new { s.SiteCode, s.Name })
+                    .FirstOrDefaultAsync(token);
+
+                var fromLabel = fromSite is not null
+                    ? $"{fromSite.SiteCode} — {fromSite.Name}"
+                    : transfer.FromSiteId.ToString();
 
                 if (!await access.CanAccessSiteAsync(transfer.ToSiteId, token))
                     return Results.Forbid();
@@ -550,7 +565,7 @@ public static class InventoryEndpoints
                     "StockTransfer",
                     transfer.Id,
                     transfer.TransferNumber,
-                    $"Received from site {transfer.FromSiteId}",
+                    $"Received from {fromLabel}",
                     tenant.UserId!.Value,
                     token);
 
@@ -580,7 +595,7 @@ public static class InventoryEndpoints
                     destinationBalanceAfter = stockRes.BalanceAfter
                 });
             }, ct);
-        }).RequireAuthorization(PolicyNames.FieldWrite);
+        }).RequireAuthorization(PolicyNames.StoreWrite);
 
         transfers.MapPost("/{transferId:guid}/cancel", async (
             Guid transferId,

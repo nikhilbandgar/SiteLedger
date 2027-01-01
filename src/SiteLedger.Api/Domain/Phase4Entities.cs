@@ -123,8 +123,15 @@ public sealed class PurchaseOrder : ITenantEntity, ISoftDeletable
 
     public Site Site { get; set; } = null!;
     public MaterialRequisition? Requisition { get; set; }
+    public Vendor? Vendor { get; set; }
+    public VendorQuotation? Quotation { get; set; }
     public ICollection<PurchaseOrderLine> Lines { get; set; } = [];
     public ICollection<GoodsReceiptNote> Grns { get; set; } = [];
+    public Guid? VendorId { get; set; }
+    public Guid? QuotationId { get; set; }
+    public Guid? ApprovedByUserId { get; set; }
+    public DateTime? ApprovedAtUtc { get; set; }
+    public string? RejectionReason { get; set; }
 }
 
 public sealed class PurchaseOrderLine : ITenantEntity

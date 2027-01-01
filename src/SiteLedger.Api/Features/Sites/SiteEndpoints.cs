@@ -13,7 +13,8 @@ public sealed record UpsertSiteRequest(
     SiteStatus Status,
     decimal ApprovedBudget,
     DateOnly? StartDate,
-    DateOnly? TargetEndDate);
+    DateOnly? TargetEndDate,
+    string? ClientContactPhone = null);
 
 public sealed record AssignUserRequest(Guid UserId);
 
@@ -37,11 +38,28 @@ public sealed class UpsertSiteValidator : AbstractValidator<UpsertSiteRequest>
         RuleFor(x => x.TargetEndDate)
             .GreaterThanOrEqualTo(x => x.StartDate)
             .When(x => x.StartDate.HasValue && x.TargetEndDate.HasValue);
+        RuleFor(x => x.ClientContactPhone)
+            .MaximumLength(25)
+            .Must(v =>
+            {
+                if (string.IsNullOrWhiteSpace(v)) return true;
+                if (!v.All(c => char.IsDigit(c) || c is '+' or '-' or ' ' or '(' or ')')) return false;
+                var digits = v.Count(char.IsDigit);
+                return digits is >= 10 and <= 15;
+            })
+            .WithMessage("Enter a valid 10 to 15 digit client contact number.");
     }
 }
 
 public static class SiteEndpoints
 {
+    private static string? NormalizePhone(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return null;
+        var digits = new string(v.Where(char.IsDigit).ToArray());
+        return digits.Length == 0 ? null : digits;
+    }
+
     public static IEndpointRouteBuilder MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
         var settingsGroup = app.MapGroup("/api/company/settings")
@@ -90,6 +108,7 @@ public static class SiteEndpoints
                     s.SiteCode,
                     s.Name,
                     s.ClientName,
+                    s.ClientContactPhone,
                     s.Location,
                     status = s.Status.ToString(),
                     s.ApprovedBudget,
@@ -134,6 +153,7 @@ public static class SiteEndpoints
                     s.SiteCode,
                     s.Name,
                     s.ClientName,
+                    s.ClientContactPhone,
                     s.Location,
                     status = s.Status.ToString(),
                     s.ApprovedBudget,
@@ -172,6 +192,7 @@ public static class SiteEndpoints
                 SiteCode = code,
                 Name = req.Name.Trim(),
                 ClientName = req.ClientName?.Trim(),
+                ClientContactPhone = NormalizePhone(req.ClientContactPhone),
                 Location = req.Location?.Trim(),
                 Status = req.Status,
                 ApprovedBudget = req.ApprovedBudget,
@@ -216,6 +237,7 @@ public static class SiteEndpoints
             site.SiteCode = req.SiteCode.Trim().ToUpperInvariant();
             site.Name = req.Name.Trim();
             site.ClientName = req.ClientName?.Trim();
+            site.ClientContactPhone = NormalizePhone(req.ClientContactPhone);
             site.Location = req.Location?.Trim();
             site.Status = req.Status;
             site.ApprovedBudget = req.ApprovedBudget;

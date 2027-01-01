@@ -20,7 +20,7 @@ interface UploadedDocumentResponse {
 export function BoqAndDocsView() {
   const { session, selectedSiteId, selectedSite } = useAuth();
   const role = session?.user.role;
-  const canUpload = role !== 'ClientViewer';
+  const canUpload =role === 'Owner' || role === 'ProjectManager' || role === 'SiteEngineer' || role === 'Storekeeper';
   const isManagement = role === 'Owner' || role === 'ProjectManager';
 
   const [boq, setBoq] = useState<BoqResponse | null>(null);

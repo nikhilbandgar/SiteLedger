@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
-import { apiRequest } from '../api';
 import { formatMoney, makeIdempotencyKey, makeRef, todayIso } from '../format';
-import { PAYMENT_MODES, type ContractorItem, type SiteDocumentItem, type WorkOrderItem } from '../types';
+import { Download, MessageCircle, X } from 'lucide-react';
+import { apiRequest, downloadProtectedFile, fetchProtectedBlob } from '../api';
+import { shareMessageAndPdf } from '../whatsapp';
+import {
+  PAYMENT_MODES,
+  type ContractorAdvanceItem,
+  type ContractorItem,
+  type RaBillItem,
+  type SiteDocumentItem,
+  type WorkOrderItem
+} from '../types';
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -17,8 +25,13 @@ export function CreateAdvanceModal({
   contractors,
   workOrders,
   onClose,
-  onCreated
-}: CommonModalProps & { contractors: ContractorItem[]; workOrders: WorkOrderItem[] }) {
+  onCreated,
+  onPaid
+}: CommonModalProps & {
+  contractors: ContractorItem[];
+  workOrders: WorkOrderItem[];
+  onPaid?: (message: string, info: CreatedAdvanceInfo) => void;
+}) {
   const activeContractors = contractors.filter((c) => c.isActive);
   const [contractorId, setContractorId] = useState(activeContractors[0]?.id ?? '');
   const [workOrderId, setWorkOrderId] = useState('');
@@ -40,21 +53,43 @@ export function CreateAdvanceModal({
     setError(null);
     try {
       const voucher = voucherNumber.trim().toUpperCase();
-      await apiRequest(`/api/sites/${siteId}/advances`, {
-        method: 'POST',
-        body: JSON.stringify({
-          contractorId,
-          workOrderId: workOrderId || null,
-          voucherNumber: voucher,
+      const created = await apiRequest<{ id: string; voucherNumber: string; amount: number }>(
+        `/api/sites/${siteId}/advances`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            contractorId,
+            workOrderId: workOrderId || null,
+            voucherNumber: voucher,
+            paidDate,
+            amount: Number(amount),
+            paymentMode,
+            paymentReference: paymentReference.trim() || null,
+            notes: notes.trim() || null,
+            idempotencyKey
+          })
+        }
+      );
+      const selectedCon = activeContractors.find((c) => c.id === contractorId);
+      const selectedWo = matchingWos.find((w) => w.id === workOrderId);
+      const modeLabel = PAYMENT_MODES.find((m) => m.value === paymentMode)?.label ?? String(paymentMode);
+      const msg = `Recorded contractor advance ${voucher}.`;
+      if (onPaid) {
+        onPaid(msg, {
+          id: created.id,
+          voucherNumber: created.voucherNumber,
+          amount: created.amount,
           paidDate,
-          amount: Number(amount),
-          paymentMode,
+          contractorName: selectedCon?.name ?? 'Contractor',
+          contractorPhone: selectedCon?.phone ?? null,
+          workOrderNumber: selectedWo?.workOrderNumber ?? null,
+          paymentMode: modeLabel,
           paymentReference: paymentReference.trim() || null,
-          notes: notes.trim() || null,
-          idempotencyKey
-        })
-      });
-      onCreated(`Recorded contractor advance ${voucher}.`);
+          notes: notes.trim() || null
+        });
+      } else {
+        onCreated(msg);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record advance.');
     } finally {
@@ -237,22 +272,63 @@ export function ReleaseRetentionModal({
   );
 }
 
+function calcContractorAdvance(
+  wo: WorkOrderItem | undefined,
+  advances: ContractorAdvanceItem[],
+  bills: RaBillItem[]
+) {
+  if (!wo) return { totalPaid: 0, alreadyRecovered: 0, unrecovered: 0 };
+
+  // Match by contractorId so general advances (paid before the WO existed) are included too
+  const totalPaid = round2(
+    advances
+      .filter((a) => a.contractorId === wo.contractorId)
+      .reduce((sum, a) => sum + Number(a.amount || 0), 0)
+  );
+
+  // Exclude Rejected bills so rejected attempts don't reduce recoverable advance;
+  // Draft/Submitted/Verified are counted to prevent double-recovery across pending bills.
+  const alreadyRecovered = round2(
+    bills
+      .filter((b) => b.contractorId === wo.contractorId && b.status !== 'Rejected')
+      .reduce((sum, b) => sum + Number(b.advanceRecoveryAmount || 0), 0)
+  );
+
+  return {
+    totalPaid,
+    alreadyRecovered,
+    unrecovered: round2(Math.max(0, totalPaid - alreadyRecovered))
+  };
+}
+
 export function CreateRaBillModal({
   siteId,
   workOrders,
+  advances,
+  bills,
   docs,
   onClose,
   onCreated
-}: CommonModalProps & { workOrders: WorkOrderItem[]; docs: SiteDocumentItem[] }) {
+}: CommonModalProps & {
+  workOrders: WorkOrderItem[];
+  advances: ContractorAdvanceItem[];
+  bills: RaBillItem[];
+  docs: SiteDocumentItem[];
+}) {
   const billableWos = workOrders.filter((w) => w.status === 'Active' || w.status === 'Completed');
-  const [workOrderId, setWorkOrderId] = useState(billableWos[0]?.id ?? '');
+  const initialWo = billableWos[0];
+  const initialAdv = calcContractorAdvance(initialWo, advances, bills);
+
+  const [workOrderId, setWorkOrderId] = useState(initialWo?.id ?? '');
   const [billNumber, setBillNumber] = useState(() => makeRef('RA'));
   const [billDate, setBillDate] = useState(todayIso);
   const [periodFrom, setPeriodFrom] = useState('');
   const [periodTo, setPeriodTo] = useState('');
   const [grossWorkAmount, setGrossWorkAmount] = useState('');
-  const [retentionPercent, setRetentionPercent] = useState(() => String(billableWos[0]?.retentionPercent ?? ''));
-  const [advanceRecoveryAmount, setAdvanceRecoveryAmount] = useState('0');
+  const [retentionPercent, setRetentionPercent] = useState(() => String(initialWo?.retentionPercent ?? ''));
+  const [advanceRecoveryAmount, setAdvanceRecoveryAmount] = useState(() =>
+    initialAdv.unrecovered > 0 ? initialAdv.unrecovered.toFixed(2) : '0'
+  );
   const [otherDeductionsAmount, setOtherDeductionsAmount] = useState('0');
   const [deductionNotes, setDeductionNotes] = useState('');
   const [gstPercent, setGstPercent] = useState('18');
@@ -262,16 +338,25 @@ export function CreateRaBillModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedWo = billableWos.find((w) => w.id === workOrderId);
+  const advInfo = calcContractorAdvance(selectedWo, advances, bills);
+
   const gross = Number(grossWorkAmount || 0);
+  const advRecovery = Number(advanceRecoveryAmount || 0);
   const estRet = round2((gross * Number(retentionPercent || 0)) / 100);
   const estGst = round2((gross * Number(gstPercent || 0)) / 100);
   const estTds = round2((gross * Number(tdsPercent || 0)) / 100);
-  const estNet = round2(gross + estGst - estRet - Number(advanceRecoveryAmount || 0) - Number(otherDeductionsAmount || 0) - estTds);
+  const estNet = round2(gross + estGst - estRet - advRecovery - Number(otherDeductionsAmount || 0) - estTds);
+  const exceedsAdvance = advRecovery > advInfo.unrecovered + 0.001;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (periodFrom && periodTo && periodTo < periodFrom) {
       setError('Period To must be on or after Period From.');
+      return;
+    }
+    if (exceedsAdvance) {
+      setError(`Advance recovery exceeds unrecovered advance (${formatMoney(advInfo.unrecovered)}).`);
       return;
     }
     setBusy(true);
@@ -288,7 +373,7 @@ export function CreateRaBillModal({
           periodTo: periodTo || null,
           grossWorkAmount: gross,
           retentionPercent: retentionPercent.trim() === '' ? null : Number(retentionPercent),
-          advanceRecoveryAmount: Number(advanceRecoveryAmount || 0),
+          advanceRecoveryAmount: advRecovery,
           otherDeductionsAmount: Number(otherDeductionsAmount || 0),
           deductionNotes: deductionNotes.trim() || null,
           gstPercent: Number(gstPercent || 0),
@@ -314,6 +399,48 @@ export function CreateRaBillModal({
         </div>
         {error && <div className="alert alert-error" style={{ marginBottom: 12 }}>{error}</div>}
         <form onSubmit={handleSubmit}>
+          {selectedWo && (
+            <div
+              className="alert"
+              style={{
+                marginBottom: 12,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+                background: '#F1F5F9',
+                border: '1px solid #CBD5E1'
+              }}
+            >
+              <div>
+                <strong>{selectedWo.contractorName}</strong> — Unrecovered Advance:{' '}
+                <strong>{formatMoney(advInfo.unrecovered)}</strong>
+                <div className="kpi-sub">
+                  Paid: {formatMoney(advInfo.totalPaid)} · Already Recovered: {formatMoney(advInfo.alreadyRecovered)}
+                </div>
+              </div>
+              {advInfo.unrecovered > 0 && (
+                <div className="btn-group">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setAdvanceRecoveryAmount(advInfo.unrecovered.toFixed(2))}
+                  >
+                    Apply Full
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setAdvanceRecoveryAmount('0')}
+                  >
+                    Clear (0)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="form-grid">
             <div className="field">
               <label>Work Order (Active / Completed) *</label>
@@ -324,7 +451,11 @@ export function CreateRaBillModal({
                   const id = e.target.value;
                   setWorkOrderId(id);
                   const wo = billableWos.find((w) => w.id === id);
-                  if (wo) setRetentionPercent(String(wo.retentionPercent));
+                  if (wo) {
+                    setRetentionPercent(String(wo.retentionPercent));
+                    const nextAdv = calcContractorAdvance(wo, advances, bills);
+                    setAdvanceRecoveryAmount(nextAdv.unrecovered > 0 ? nextAdv.unrecovered.toFixed(2) : '0');
+                  }
                 }}
                 required
               >
@@ -366,8 +497,15 @@ export function CreateRaBillModal({
               <input className="input" type="number" step="0.01" min="0" max="20" value={tdsPercent} onChange={(e) => setTdsPercent(e.target.value)} placeholder="Company default" />
             </div>
             <div className="field">
-              <label>Advance Recovery</label>
-              <input className="input" type="number" step="0.01" min="0" value={advanceRecoveryAmount} onChange={(e) => setAdvanceRecoveryAmount(e.target.value)} />
+              <label>Advance Recovery (avail. {formatMoney(advInfo.unrecovered)})</label>
+              <input
+                className="input"
+                type="number"
+                step="0.01"
+                min="0"
+                value={advanceRecoveryAmount}
+                onChange={(e) => setAdvanceRecoveryAmount(e.target.value)}
+              />
             </div>
             <div className="field">
               <label>Other Deductions</label>
@@ -392,7 +530,9 @@ export function CreateRaBillModal({
             <textarea className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="kpi-sub" style={{ marginBottom: 10 }}>
-            Estimate only (server computes final certified amounts): Ret {formatMoney(estRet)} · GST {formatMoney(estGst)} · TDS {formatMoney(estTds)} · Est. Net Payable <strong>{formatMoney(estNet)}</strong>
+            Estimate only (server computes final certified amounts): Ret {formatMoney(estRet)} · GST {formatMoney(estGst)} · TDS {formatMoney(estTds)} · Adv Recovery {formatMoney(advRecovery)} · Est. Net Payable <strong>{formatMoney(estNet)}</strong>
+            {exceedsAdvance && <span style={{ color: '#b91c1c', marginLeft: 8 }}>Advance recovery exceeds unrecovered balance.</span>}
+            {gross > 0 && estNet < 0 && <span style={{ color: '#b91c1c', marginLeft: 8 }}>Net payable is negative — reduce advance recovery.</span>}
           </div>
           <div className="form-actions">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
@@ -704,3 +844,128 @@ export function RecordClientReceiptModal({
     </div>
   );
 }
+export interface CreatedAdvanceInfo {
+  id: string;
+  voucherNumber: string;
+  amount: number;
+  paidDate: string;
+  contractorName: string;
+  contractorPhone: string | null;
+  workOrderNumber: string | null;
+  paymentMode: string;
+  paymentReference: string | null;
+  notes: string | null;
+}
+export interface WhatsAppSharePayload {
+  title: string;
+  subtitle: string;
+  defaultPhone: string;
+  defaultMessage: string;
+  pdfUrl: string;
+  pdfFilename: string;
+}
+
+export function WhatsAppShareModal({
+  payload,
+  onClose,
+  onDone
+}: {
+  payload: WhatsAppSharePayload;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [phone, setPhone] = useState(payload.defaultPhone);
+  const [message, setMessage] = useState(payload.defaultMessage);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleShare() {
+    setBusy(true);
+    setError(null);
+    try {
+      const pdfBlob = await fetchProtectedBlob(payload.pdfUrl);
+      const mode = await shareMessageAndPdf({
+        phone,
+        title: payload.title,
+        text: message,
+        pdfBlob,
+        pdfFilename: payload.pdfFilename
+      });
+      onDone(
+        mode === 'native'
+          ? `Shared ${payload.pdfFilename} via share sheet.`
+          : `Downloaded ${payload.pdfFilename} and opened WhatsApp — attach the downloaded PDF and press Send.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to prepare PDF for WhatsApp.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDownloadOnly() {
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadProtectedFile(payload.pdfUrl, payload.pdfFilename);
+      onDone(`Downloaded ${payload.pdfFilename}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to download PDF.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal-card">
+        <div className="card-header">
+          <div>
+            <h3>{payload.title}</h3>
+            <div className="kpi-sub">{payload.subtitle}</div>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={onClose} disabled={busy}>
+            <X size={15} />
+          </button>
+        </div>
+
+        {error && <div className="alert alert-error" style={{ marginBottom: 12 }}>{error}</div>}
+
+        <div className="field">
+          <label>WhatsApp Number (10-digit Indian mobile or with country code)</label>
+          <input
+            className="input"
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="e.g. 9876543210 (leave blank to pick contact in WhatsApp)"
+          />
+        </div>
+
+        <div className="field">
+          <label>Message Preview</label>
+          <textarea
+            className="textarea"
+            rows={8}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </div>
+
+        <div className="kpi-sub" style={{ marginBottom: 12 }}>
+          On phones, the PDF attaches directly. On desktop browsers, the PDF downloads automatically and WhatsApp opens with your message ready — attach the file and send.
+        </div>
+
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={() => void handleDownloadOnly()} disabled={busy}>
+            <Download size={14} /> PDF Only
+          </button>
+          <button type="button" className="btn btn-success" onClick={() => void handleShare()} disabled={busy}>
+            <MessageCircle size={14} /> Download PDF & Send on WhatsApp
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

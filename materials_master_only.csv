@@ -1,0 +1,82 @@
+﻿MaterialCode,Name,Category,Unit,ReorderLevel,StandardRate,HsnCode,IsActive
+CEM-OPC-53,OPC 53 Grade Cement (50 kg Bag),Cement & Concrete,Bags,0,0,2523,true
+CEM-OPC-43,OPC 43 Grade Cement (50 kg Bag),Cement & Concrete,Bags,0,0,2523,true
+CEM-PPC-50,PPC Cement (50 kg Bag),Cement & Concrete,Bags,0,0,2523,true
+CEM-WHT-40,White Cement (40 kg Bag),Cement & Concrete,Bags,0,0,2523,true
+RMC-M20,Ready-Mix Concrete M20,Cement & Concrete,Cum,0,0,3824,true
+RMC-M25,Ready-Mix Concrete M25,Cement & Concrete,Cum,0,0,3824,true
+RMC-M30,Ready-Mix Concrete M30,Cement & Concrete,Cum,0,0,3824,true
+AGG-MSAND,M-Sand / Crushed Sand,Aggregates & Sand,Cum,0,0,2517,true
+AGG-RSAND,Natural River Sand,Aggregates & Sand,Cum,0,0,2505,true
+AGG-10MM,Crushed Stone Aggregate 10 mm,Aggregates & Sand,Cum,0,0,2517,true
+AGG-20MM,Crushed Stone Aggregate 20 mm,Aggregates & Sand,Cum,0,0,2517,true
+AGG-GSB,Granular Sub-Base / Soling Metal,Aggregates & Sand,Cum,0,0,2517,true
+STL-TMT-08,TMT Bar Fe 500D/550D — 8 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-TMT-10,TMT Bar Fe 500D/550D — 10 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-TMT-12,TMT Bar Fe 500D/550D — 12 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-TMT-16,TMT Bar Fe 500D/550D — 16 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-TMT-20,TMT Bar Fe 500D/550D — 20 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-TMT-25,TMT Bar Fe 500D/550D — 25 mm,Steel & Reinforcement,MT,0,0,7214,true
+STL-BIND-18G,Annealed Binding Wire 18 Gauge,Steel & Reinforcement,Kg,0,0,7217,true
+STL-MS-ANG50,Structural MS Angle 50×50×6 mm,Steel & Reinforcement,Kg,0,0,7216,true
+STL-MS-CHN,Structural MS Channel (ISMC 100),Steel & Reinforcement,Kg,0,0,7216,true
+STL-MS-PIPE,Structural MS Hollow Square Tube 50×50,Steel & Reinforcement,Kg,0,0,7306,true
+MAS-AAC-100,AAC Block 600×200×100 mm (4 in),Masonry & Blocks,Nos,0,0,6815,true
+MAS-AAC-150,AAC Block 600×200×150 mm (6 in),Masonry & Blocks,Nos,0,0,6815,true
+MAS-AAC-200,AAC Block 600×200×200 mm (8 in),Masonry & Blocks,Nos,0,0,6815,true
+MAS-BRK-FLY,Fly Ash Brick (Standard),Masonry & Blocks,Nos,0,0,6815,true
+MAS-BRK-RED,First-Class Red Clay Brick,Masonry & Blocks,Nos,0,0,6904,true
+MAS-BLK-ADH,AAC Block Jointing Mortar (40 kg Bag),Masonry & Blocks,Bags,0,0,3824,true
+MAS-CVR-25,Concrete Cover Block 25 mm,Masonry & Blocks,Nos,0,0,6810,true
+SHU-PLY-12,Film-Faced Shuttering Ply 12 mm (8×4 ft),Shuttering & Formwork,Nos,0,0,4412,true
+SHU-PLY-18,Film-Faced Shuttering Ply 18 mm (8×4 ft),Shuttering & Formwork,Nos,0,0,4412,true
+SHU-BAT-TIM,Shuttering Timber Runner (3×2 in),Shuttering & Formwork,Rmt,0,0,4407,true
+SHU-OIL,Shuttering Release Oil,Shuttering & Formwork,Litre,0,0,2710,true
+SHU-TIE-16,Shuttering Tie Rod 16 mm with Wing Nuts,Shuttering & Formwork,Set,0,0,7308,true
+CHM-LWPLUS,Integral Waterproofing Liquid (LW+),Waterproofing & Chemicals,Litre,0,0,3824,true
+CHM-ADMIX,Superplasticizer Concrete Admixture,Waterproofing & Chemicals,Litre,0,0,3824,true
+CHM-WP-2K,2-Component Acrylic Waterproofing Coat,Waterproofing & Chemicals,Kg,0,0,3214,true
+CHM-SBR,SBR Latex Bonding Agent,Waterproofing & Chemicals,Litre,0,0,3824,true
+CHM-MEM-APP,APP Bituminous Membrane 4 mm (10 sqm),Waterproofing & Chemicals,Roll,0,0,6807,true
+CHM-TILE-ADH,Polymer-Modified Tile Adhesive (20 kg Bag),Waterproofing & Chemicals,Bags,0,0,3824,true
+CHM-GROUT,Tile Joint Grout (1 kg Pack),Waterproofing & Chemicals,Kg,0,0,3214,true
+FIN-GYP-25,Gypsum Plaster (25 kg Bag),Finishing & Paint,Bags,0,0,2520,true
+FIN-PUTTY-40,White Cement Wall Putty (40 kg Bag),Finishing & Paint,Bags,0,0,3214,true
+FIN-PRM-INT,Interior Acrylic Wall Primer,Finishing & Paint,Litre,0,0,3209,true
+FIN-PRM-EXT,Exterior Weatherproof Primer,Finishing & Paint,Litre,0,0,3209,true
+FIN-PNT-INT,Interior Acrylic Emulsion Paint,Finishing & Paint,Litre,0,0,3209,true
+FIN-PNT-EXT,Exterior Emulsion Paint,Finishing & Paint,Litre,0,0,3209,true
+FIN-PNT-ENM,Synthetic Enamel Metal/Wood Paint,Finishing & Paint,Litre,0,0,3208,true
+FIN-TIL-V600,Vitrified Floor Tile (600×600 mm),Finishing & Paint,Sqft,0,0,6907,true
+FIN-TIL-CER,Ceramic Wall Tile (300×600 mm),Finishing & Paint,Sqft,0,0,6907,true
+FIN-GRN-20,Polished Granite Slab (20 mm),Finishing & Paint,Sqft,0,0,6802,true
+PLB-CPVC-20,CPVC Pipe 20 mm (3 m Length),Plumbing & Sanitary,Nos,0,0,3917,true
+PLB-CPVC-25,CPVC Pipe 25 mm (3 m Length),Plumbing & Sanitary,Nos,0,0,3917,true
+PLB-UPVC-32,UPVC Pipe 32 mm (3 m Length),Plumbing & Sanitary,Nos,0,0,3917,true
+PLB-SWR-110,SWR Drainage Pipe 110 mm Type B (3 m),Plumbing & Sanitary,Nos,0,0,3917,true
+PLB-SOL-250,CPVC Solvent Cement (250 ml Tin),Plumbing & Sanitary,Nos,0,0,3506,true
+PLB-WC-WH,Wall-Hung Ceramic WC Set,Plumbing & Sanitary,Set,0,0,6910,true
+PLB-BIB-CP,CP Brass Bib Cock,Plumbing & Sanitary,Nos,0,0,8481,true
+ELC-CND-25,Heavy-Duty PVC Conduit Pipe 25 mm (3 m),Electrical,Nos,0,0,3917,true
+ELC-WIR-1.5,FRLS Copper Wire 1.5 sqmm (90 m Coil),Electrical,Coil,0,0,8544,true
+ELC-WIR-2.5,FRLS Copper Wire 2.5 sqmm (90 m Coil),Electrical,Coil,0,0,8544,true
+ELC-WIR-4.0,FRLS Copper Wire 4.0 sqmm (90 m Coil),Electrical,Coil,0,0,8544,true
+ELC-BOX-4M,Modular Metal Flush Box (4 Module),Electrical,Nos,0,0,7326,true
+ELC-SWT-6A,Modular Switch 6A (1-Way),Electrical,Nos,0,0,8536,true
+ELC-MCB-16,Single-Pole MCB 16A (C-Curve),Electrical,Nos,0,0,8536,true
+ELC-DB-8W,8-Way Double-Door Distribution Board,Electrical,Nos,0,0,8537,true
+HRD-DOR-FLS,Commercial Flush Door 32 mm (Standard),Doors & Hardware,Nos,0,0,4418,true
+HRD-ALU-SEC,Powder-Coated Aluminium Window Section,Doors & Hardware,Kg,0,0,7604,true
+HRD-GLS-6T,Clear Toughened Glass 6 mm,Doors & Hardware,Sqft,0,0,7007,true
+HRD-NAIL-2IN,MS Wire Nails 2 in,Doors & Hardware,Kg,0,0,7317,true
+HRD-ANC-M10,Anchor Fastener / Expansion Bolt M10,Doors & Hardware,Nos,0,0,7318,true
+HRD-HNG-SS4,SS Butt Hinge 4 in,Doors & Hardware,Nos,0,0,8302,true
+CON-CUT-4IN,Metal Cutting Wheel 4 in,Site Consumables,Nos,0,0,6804,true
+CON-WLD-315,MS Welding Electrode 3.15 mm (Packet),Site Consumables,Box,0,0,8311,true
+CON-DSL-GEN,Diesel (DG Set / Machinery Fuel),Site Consumables,Litre,0,0,2710,true
+CON-TRP-1824,Waterproof Tarpaulin Sheet (18×24 ft),Site Consumables,Nos,0,0,3926,true
+CON-SHD-NET,Green Agro Dust / Safety Shade Net,Site Consumables,Roll,0,0,6306,true
+PPE-HLM-STD,Industrial Safety Helmet (ISI),Safety & PPE,Nos,0,0,6506,true
+PPE-JKT-REF,High-Visibility Reflective Vest,Safety & PPE,Nos,0,0,6211,true
+PPE-SHO-STL,Steel-Toe Safety Shoes,Safety & PPE,Pair,0,0,6403,true
+PPE-GLV-COT,Cotton Grip Hand Gloves,Safety & PPE,Pair,0,0,6116,true

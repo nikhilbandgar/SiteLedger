@@ -39,4 +39,5 @@ public static class PolicyNames
     public const string FinanceOrOwner = "FinanceOrOwner";
     public const string FieldWrite = "FieldWrite";
     public const string FinanceView = "FinanceView";
+    public const string StoreWrite = nameof(StoreWrite);
 }
