@@ -189,6 +189,7 @@ public sealed partial class SiteLedgerDbContext(
         ConfigurePhase7(modelBuilder);
         ConfigurePhase8(modelBuilder);
         ConfigurePhase9(modelBuilder);
+        ConfigureEquipmentPhase5(modelBuilder);
     }
     partial void ConfigurePhase2(ModelBuilder modelBuilder);
     partial void ConfigurePhase3(ModelBuilder modelBuilder);

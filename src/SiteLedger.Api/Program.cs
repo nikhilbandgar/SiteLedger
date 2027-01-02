@@ -29,6 +29,7 @@ using SiteLedger.Api.Features.Snags;
 using SiteLedger.Api.Infrastructure;
 using SiteLedger.Api.Features.Hr;
 using SiteLedger.Api.Features.Dashboard;
+using SiteLedger.Api.Features.Equipment;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -217,5 +218,6 @@ app.MapEmployeeEndpoints();
 app.MapPayrollEndpoints();
 app.MapPayslipPdfEndpoints();
 app.MapDashboardEndpoints();
+app.MapEquipmentEndpoints();
 
 app.Run();

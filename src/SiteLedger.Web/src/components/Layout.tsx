@@ -18,7 +18,8 @@ import {
   UserCheck,
   Users,
   X,Wallet,
-  LayoutDashboard
+  LayoutDashboard,
+  Truck
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { statusBadgeClass } from '../format';
@@ -38,7 +39,8 @@ export type NavTab =
   | 'procurement'
   | 'employees'
   | 'payroll'
-  | 'dashboard';
+  | 'dashboard'
+  | 'equipment';
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -84,6 +86,7 @@ export function Layout({ activeTab, onSelectTab, canViewFinance, children }: Lay
     { id: 'procurement', label: 'Procurement', icon: <ShoppingCart size={17} />, show: canViewProcurement },
     { id: 'employees', label: 'Employees & HR', icon: <UserCheck size={17} />, show: canViewEmployees },
     {id: 'payroll',label: hasFullPayroll ? 'Payroll & Payslips' : 'My Payslips',icon: <Wallet size={17}/>,show: true },
+    { id: 'equipment', label: 'Equipment & Fleet', icon: <Truck size={17} />, show: true },
   ];
 
   return (

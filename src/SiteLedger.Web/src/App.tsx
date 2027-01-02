@@ -16,6 +16,7 @@ import { VendorProcurementView } from './components/VendorProcurementView';
 import { EmployeesView } from './components/EmployeesView';
 import { PayrollView } from './components/PayrollView';
 import { DashboardView } from './components/DashboardView';
+import { EquipmentView } from './components/EquipmentView';
 
 function AuthenticatedWorkspace() {
   const { session, selectedSiteId, loadingSites } = useAuth();
@@ -54,7 +55,8 @@ function AuthenticatedWorkspace() {
     activeTab === 'access' ||
     activeTab === 'admin' || activeTab === 'employees'
     || activeTab === 'payroll'
-    || activeTab === 'dashboard';
+    || activeTab === 'dashboard'
+    || activeTab === 'equipment';
 
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab} canViewFinance={canViewFinance}>
@@ -68,6 +70,9 @@ function AuthenticatedWorkspace() {
           {activeTab === 'employees' && canViewEmployees && <EmployeesView />}
           {activeTab === 'payroll' && <PayrollView/>}
           {activeTab === 'dashboard' && ( <DashboardView selectedSiteId={selectedSiteId} onNavigate={setActiveTab} />)}
+          {activeTab === 'equipment' && (
+  <EquipmentView selectedSiteId={selectedSiteId} />
+)}
         </>
       ) : !selectedSiteId ? (
         <div className="card empty-state">
