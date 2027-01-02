@@ -9,7 +9,8 @@ import {
   RefreshCw,
   Send,
   X,
-  XCircle
+  XCircle,
+  Pencil
 } from 'lucide-react';
 import { apiRequest } from '../api';
 import { useAuth } from '../AuthContext';
@@ -70,6 +71,17 @@ interface PayslipRow {
   balanceDue: number;
   paymentStatus: string;
   payments: PaymentEntry[];
+  proratedBasic?: number;
+  proratedHra?: number;
+  proratedSpecialAllowance?: number;
+  proratedOtherAllowance?: number;
+  bonusRemarks?: string | null;
+  pfDeduction?: number;
+  esiDeduction?: number;
+  professionalTax?: number;
+  tdsDeduction?: number;
+  otherDeductions?: number;
+  deductionRemarks?: string | null;
 }
 
 interface PayrollRunDetail extends PayrollRunSummary {
@@ -133,6 +145,17 @@ export function PayrollView() {
   const [payMode, setPayMode] = useState('BankTransfer');
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
+  // Adjust Payslip modal (Draft / Rejected runs)
+  const [editTarget, setEditTarget] = useState<PayslipRow | null>(null);
+  const [editPayableDays, setEditPayableDays] = useState('');
+  const [editBonus, setEditBonus] = useState('0');
+  const [editBonusRemarks, setEditBonusRemarks] = useState('');
+  const [editPf, setEditPf] = useState('0');
+  const [editEsi, setEditEsi] = useState('0');
+  const [editPt, setEditPt] = useState('0');
+  const [editTds, setEditTds] = useState('0');
+  const [editOtherDed, setEditOtherDed] = useState('0');
+  const [editDedRemarks, setEditDedRemarks] = useState('');
 
   const loadRuns = useCallback(async () => {
     if (!hasFullPayroll) return;
@@ -357,6 +380,68 @@ export function PayrollView() {
       setBusy(false);
     }
   }
+  function openEditPayslip(ps: PayslipRow) {
+    setEditTarget(ps);
+    setEditPayableDays(String(ps.payableDays));
+    setEditBonus(String(ps.bonusAmount ?? 0));
+    setEditBonusRemarks(ps.bonusRemarks ?? '');
+    setEditPf(String(ps.pfDeduction ?? 0));
+    setEditEsi(String(ps.esiDeduction ?? 0));
+    setEditPt(String(ps.professionalTax ?? 0));
+    setEditTds(String(ps.tdsDeduction ?? 0));
+    setEditOtherDed(String(ps.otherDeductions ?? 0));
+    setEditDedRemarks(ps.deductionRemarks ?? '');
+  }
+
+  async function handleAdjustPayslip(ev: FormEvent) {
+    ev.preventDefault();
+    if (!editTarget || !selectedRun) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest(`/api/payroll/payslips/${editTarget.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          payableDays: editPayableDays === '' ? null : Number(editPayableDays),
+          bonusAmount: Number(editBonus || 0),
+          bonusRemarks: editBonusRemarks.trim() || null,
+          pfDeduction: Number(editPf || 0),
+          esiDeduction: Number(editEsi || 0),
+          professionalTax: Number(editPt || 0),
+          tdsDeduction: Number(editTds || 0),
+          otherDeductions: Number(editOtherDed || 0),
+          deductionRemarks: editDedRemarks.trim() || null
+        })
+      });
+      setEditTarget(null);
+      setNotice(`Updated payslip ${editTarget.payslipNumber} (${editTarget.employeeName}).`);
+      await loadRuns();
+      await loadRunDetail(selectedRun.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update payslip.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const editBaseEarnings = editTarget
+    ? (editTarget.proratedBasic ?? 0) +
+      (editTarget.proratedHra ?? 0) +
+      (editTarget.proratedSpecialAllowance ?? 0) +
+      (editTarget.proratedOtherAllowance ?? 0) +
+      editTarget.overtimePay
+    : 0;
+  const editPreviewGross = editBaseEarnings + Number(editBonus || 0);
+  const editPreviewDed =
+    Number(editPf || 0) +
+    Number(editEsi || 0) +
+    Number(editPt || 0) +
+    Number(editTds || 0) +
+    Number(editOtherDed || 0);
+  const editDaysChanged =
+    editTarget !== null && Number(editPayableDays || 0) !== editTarget.payableDays;
+  const editPreviewNet = Math.max(0, editPreviewGross - editPreviewDed);
 
   return (
     <>
@@ -521,6 +606,11 @@ export function PayrollView() {
                               <button type="button" className="btn btn-sm" title="Print" onClick={() => void openPayslipPdf(ps, true)}>
                                 <Printer size={13}/>
                               </button>
+                              {hasFullPayroll &&(selectedRun.status === 'Draft' || selectedRun.status === 'Rejected') && (
+                              <button type="button" className="btn btn-sm" title="Adjust Payslip" disabled={busy} onClick={() => openEditPayslip(ps)}>
+                                <Pencil size={13} />
+                            </button>
+  )}
                               <button type="button" className="btn btn-sm" title="Download PDF" onClick={() => void openPayslipPdf(ps, false)}>
                                 <Download size={13}/>
                               </button>
@@ -698,6 +788,148 @@ export function PayrollView() {
               <div className="form-actions">
                 <button type="button" className="btn" onClick={() => setPayTarget(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={busy}>Save Payout</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Adjust Payslip Modal (Draft / Rejected Runs) */}
+      {editTarget && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="card-header">
+              <div>
+                <h3>Adjust Payslip — {editTarget.employeeName}</h3>
+                <div className="kpi-sub">
+                  {editTarget.payslipNumber} · {editTarget.employeeCode} · {editTarget.designation}
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setEditTarget(null)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdjustPayslip}>
+              <div className="form-grid">
+                <div className="field">
+                  <label>Payable Days (max {editTarget.daysInMonth})</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max={editTarget.daysInMonth}
+                    className="input"
+                    value={editPayableDays}
+                    onChange={(e) => setEditPayableDays(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label>Bonus / Incentive (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editBonus}
+                    onChange={(e) => setEditBonus(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="field">
+                <label>Bonus Remarks</label>
+                <input
+                  className="input"
+                  maxLength={300}
+                  placeholder="e.g. Site milestone incentive"
+                  value={editBonusRemarks}
+                  onChange={(e) => setEditBonusRemarks(e.target.value)}
+                />
+              </div>
+
+              <div className="form-grid">
+                <div className="field">
+                  <label>PF Deduction (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editPf}
+                    onChange={(e) => setEditPf(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>ESIC Deduction (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editEsi}
+                    onChange={(e) => setEditEsi(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Professional Tax (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editPt}
+                    onChange={(e) => setEditPt(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>TDS (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editTds}
+                    onChange={(e) => setEditTds(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-grid">
+                <div className="field">
+                  <label>Other Deductions (₹)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="input"
+                    value={editOtherDed}
+                    onChange={(e) => setEditOtherDed(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Deduction Remarks</label>
+                  <input
+                    className="input"
+                    maxLength={300}
+                    placeholder="e.g. Salary advance recovery"
+                    value={editDedRemarks}
+                    onChange={(e) => setEditDedRemarks(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="alert alert-ok" style={{ marginTop: 8 }}>
+                <span>
+                  {editDaysChanged
+                    ? `Prorated earnings will recalculate on save · Total Deductions: ${formatMoney(editPreviewDed)}`
+                    : `Preview — Gross: ${formatMoney(editPreviewGross)} · Deductions: ${formatMoney(editPreviewDed)} · Net: ${formatMoney(editPreviewNet)}`}
+                </span>
+              </div>
+
+              <div className="form-actions">
+                <button type="button" className="btn" onClick={() => setEditTarget(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>Save Adjustments</button>
               </div>
             </form>
           </div>
