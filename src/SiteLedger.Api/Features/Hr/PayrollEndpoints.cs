@@ -322,11 +322,69 @@ public static class PayrollEndpoints
             .RequireAuthorization();
 
         // 1. Self-service: any logged-in employee sees ONLY their own Approved/PartiallyPaid/Paid payslips
-        group.MapGet("/my-payslips", async (ITenantContext tenant, SiteLedgerDbContext db, CancellationToken ct) =>
+        //group.MapGet("/my-payslips", async (ITenantContext tenant, SiteLedgerDbContext db, CancellationToken ct) =>
+        //{
+        //    if (tenant.UserId is null) return Results.Unauthorized();
+
+        //    var rows = await db.Payslips.AsNoTracking()
+        //        .Include(p => p.PayrollRun)
+        //        .Include(p => p.Employee)
+        //        .Include(p => p.Payments)
+        //        .Where(p =>
+        //            p.Employee.LinkedUserId == tenant.UserId.Value &&
+        //            p.PayrollRun.Status != PayrollRunStatus.Draft &&
+        //            p.PayrollRun.Status != PayrollRunStatus.PendingApproval &&
+        //            p.PayrollRun.Status != PayrollRunStatus.Rejected)
+        //        .OrderByDescending(p => p.PayrollRun.Year)
+        //        .ThenByDescending(p => p.PayrollRun.Month)
+        //        .Select(p => new
+        //        {
+        //            p.Id,
+        //            p.PayslipNumber,
+        //            runNumber = p.PayrollRun.RunNumber,
+        //            year = p.PayrollRun.Year,
+        //            month = p.PayrollRun.Month,
+        //            runStatus = p.PayrollRun.Status.ToString(),
+        //            p.EmployeeCode,
+        //            p.EmployeeName,
+        //            p.Designation,
+        //            p.Department,
+        //            p.PayableDays,
+        //            p.DaysInMonth,
+        //            p.OvertimeHours,
+        //            p.OvertimePay,
+        //            p.BonusAmount,
+        //            p.GrossEarnings,
+        //            p.TotalDeductions,
+        //            p.NetPayable,
+        //            p.PaidAmount,
+        //            balanceDue = p.NetPayable - p.PaidAmount,
+        //            paymentStatus = p.PaymentStatus.ToString(),
+        //            payments = p.Payments.OrderBy(v => v.PaidDate).Select(v => new
+        //            {
+        //                v.Id,
+        //                v.VoucherNumber,
+        //                v.PaidDate,
+        //                v.Amount,
+        //                paymentMode = v.PaymentMode.ToString(),
+        //                v.PaymentReference
+        //            })
+        //        })
+        //        .ToListAsync(ct);
+
+        //    return Results.Ok(rows);
+        //});
+
+        group.MapGet("/my-payslips", async (
+            int? year,
+            int? month,
+            ITenantContext tenant,
+            SiteLedgerDbContext db,
+            CancellationToken ct) =>
         {
             if (tenant.UserId is null) return Results.Unauthorized();
 
-            var rows = await db.Payslips.AsNoTracking()
+            var q = db.Payslips.AsNoTracking()
                 .Include(p => p.PayrollRun)
                 .Include(p => p.Employee)
                 .Include(p => p.Payments)
@@ -334,7 +392,12 @@ public static class PayrollEndpoints
                     p.Employee.LinkedUserId == tenant.UserId.Value &&
                     p.PayrollRun.Status != PayrollRunStatus.Draft &&
                     p.PayrollRun.Status != PayrollRunStatus.PendingApproval &&
-                    p.PayrollRun.Status != PayrollRunStatus.Rejected)
+                    p.PayrollRun.Status != PayrollRunStatus.Rejected);
+
+            if (year.HasValue) q = q.Where(p => p.PayrollRun.Year == year.Value);
+            if (month.HasValue) q = q.Where(p => p.PayrollRun.Month == month.Value);
+
+            var rows = await q
                 .OrderByDescending(p => p.PayrollRun.Year)
                 .ThenByDescending(p => p.PayrollRun.Month)
                 .Select(p => new
@@ -374,12 +437,14 @@ public static class PayrollEndpoints
 
             return Results.Ok(rows);
         });
+        // ...keep existing Select(...) and .ToListAsync(ct) unchanged
 
         // 2. Owner / Admin / Finance: list all runs
-        group.MapGet("/runs", async (int? year, PayrollRunStatus? status, SiteLedgerDbContext db, CancellationToken ct) =>
+        group.MapGet("/runs", async ( int? year, int? month, PayrollRunStatus? status, SiteLedgerDbContext db,CancellationToken ct) =>
         {
             var q = db.PayrollRuns.AsNoTracking().Include(r => r.Site).AsQueryable();
             if (year.HasValue) q = q.Where(r => r.Year == year.Value);
+            if (month.HasValue) q = q.Where(r => r.Month == month.Value);
             if (status.HasValue) q = q.Where(r => r.Status == status.Value);
 
             var rows = await q.OrderByDescending(r => r.Year)

@@ -129,6 +129,11 @@ export function PayrollView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Period filters (applied to both Payroll Runs and My Payslips)
+  const [filterYear, setFilterYear] = useState<string>('');
+  const [filterMonth, setFilterMonth] = useState<string>('');
+  const yearOptions = Array.from({ length: 6 }, (_, idx) => now.getFullYear() + 1 - idx);
+  const hasActiveFilter = filterYear !== '' || filterMonth !== '';
 
   // Generate Run modal
   const [showGen, setShowGen] = useState(false);
@@ -162,14 +167,18 @@ export function PayrollView() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<PayrollRunSummary[]>('/api/payroll/runs');
+      const params = new URLSearchParams();
+      if (filterYear) params.set('year', filterYear);
+      if (filterMonth) params.set('month', filterMonth);
+      const qs = params.toString();
+      const data = await apiRequest<PayrollRunSummary[]>(`/api/payroll/runs${qs ? `?${qs}` : ''}`);
       setRuns(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load payroll runs.');
     } finally {
       setLoading(false);
     }
-  }, [hasFullPayroll]);
+  }, [hasFullPayroll, filterYear, filterMonth]);
 
   const loadRunDetail = useCallback(async (runId: string) => {
     setLoading(true);
@@ -188,14 +197,18 @@ export function PayrollView() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<PayslipRow[]>('/api/payroll/my-payslips');
+      const params = new URLSearchParams();
+      if (filterYear) params.set('year', filterYear);
+      if (filterMonth) params.set('month', filterMonth);
+      const qs = params.toString();
+      const data = await apiRequest<PayslipRow[]>(`/api/payroll/my-payslips${qs ? `?${qs}` : ''}`);
       setMySlips(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load your payslips.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterYear, filterMonth]);
 
   useEffect(() => {
     if (view === 'runs' && hasFullPayroll) void loadRuns();
@@ -474,16 +487,89 @@ export function PayrollView() {
         </div>
       )}
 
-      {hasFullPayroll && (
-        <div className="btn-group">
-          <button type="button" className={`btn ${view === 'runs' ? 'btn-primary' : ''}`} onClick={() => setView('runs')}>
-            Payroll Runs ({runs.length})
-          </button>
-          <button type="button" className={`btn ${view === 'mine' ? 'btn-primary' : ''}`} onClick={() => setView('mine')}>
-            My Payslips
-          </button>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+          marginBottom: 12
+        }}
+      >
+        {hasFullPayroll ? (
+          <div className="btn-group">
+            <button
+              type="button"
+              className={`btn ${view === 'runs' ? 'btn-primary' : ''}`}
+              onClick={() => setView('runs')}
+            >
+              Payroll Runs ({runs.length})
+            </button>
+            <button
+              type="button"
+              className={`btn ${view === 'mine' ? 'btn-primary' : ''}`}
+              onClick={() => setView('mine')}
+            >
+              My Payslips
+            </button>
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <select
+            className="select"
+            aria-label="Filter by month"
+            style={{ width: 'auto', minWidth: 140 }}
+            value={filterMonth}
+            onChange={(e) => {
+              setFilterMonth(e.target.value);
+              setSelectedRun(null);
+            }}
+          >
+            <option value="">All Months</option>
+            {MONTHS.map((m, i) => (
+              <option key={m} value={String(i + 1)}>
+                {m}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="select"
+            aria-label="Filter by year"
+            style={{ width: 'auto', minWidth: 115 }}
+            value={filterYear}
+            onChange={(e) => {
+              setFilterYear(e.target.value);
+              setSelectedRun(null);
+            }}
+          >
+            <option value="">All Years</option>
+            {yearOptions.map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+              </option>
+            ))}
+          </select>
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setFilterMonth('');
+                setFilterYear('');
+                setSelectedRun(null);
+              }}
+            >
+              <X size={13} /> Clear
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
       {view === 'runs' && hasFullPayroll && (
         <>
