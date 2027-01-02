@@ -15,6 +15,7 @@ import { VendorsView } from './components/VendorsView';
 import { VendorProcurementView } from './components/VendorProcurementView';
 import { EmployeesView } from './components/EmployeesView';
 import { PayrollView } from './components/PayrollView';
+import { DashboardView } from './components/DashboardView';
 
 function AuthenticatedWorkspace() {
   const { session, selectedSiteId, loadingSites } = useAuth();
@@ -36,15 +37,15 @@ function AuthenticatedWorkspace() {
   role === 'SiteEngineer' ||
   role === 'Storekeeper';
 
-  const defaultTab: NavTab = canViewFinance
-  ? 'finance'
-  : role === 'PurchaseManager'
-    ? 'procurement'
-    : role === 'HrAdmin'
-      ? 'employees'
-      : 'operations';
+  // const defaultTab: NavTab = canViewFinance
+  // ? 'finance'
+  // : role === 'PurchaseManager'
+  //   ? 'procurement'
+  //   : role === 'HrAdmin'
+  //     ? 'employees'
+  //     : 'operations';
 
-  const [activeTab, setActiveTab] = useState<NavTab>(defaultTab);
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
 
   const isCompanyTab =
     activeTab === 'projects' ||
@@ -52,7 +53,8 @@ function AuthenticatedWorkspace() {
     activeTab === 'vendors' ||
     activeTab === 'access' ||
     activeTab === 'admin' || activeTab === 'employees'
-    || activeTab === 'payroll';
+    || activeTab === 'payroll'
+    || activeTab === 'dashboard';
 
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab} canViewFinance={canViewFinance}>
@@ -65,6 +67,7 @@ function AuthenticatedWorkspace() {
           {activeTab === 'admin' && <TeamAndAccessView />}
           {activeTab === 'employees' && canViewEmployees && <EmployeesView />}
           {activeTab === 'payroll' && <PayrollView/>}
+          {activeTab === 'dashboard' && ( <DashboardView selectedSiteId={selectedSiteId} onNavigate={setActiveTab} />)}
         </>
       ) : !selectedSiteId ? (
         <div className="card empty-state">
