@@ -213,5 +213,7 @@ app.MapExpenseCategoryEndpoints();
 app.MapRbacEndpoints();
 app.MapVendorEndpoints();
 app.MapEmployeeEndpoints();
+app.MapPayrollEndpoints();
+app.MapPayslipPdfEndpoints();
 
 app.Run();

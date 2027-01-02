@@ -17,7 +17,7 @@ import {
   Tag,
   UserCheck,
   Users,
-  X
+  X,Wallet
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { statusBadgeClass } from '../format';
@@ -35,7 +35,8 @@ export type NavTab =
   | 'access'
   | 'vendors'
   | 'procurement'
-  | 'employees';
+  | 'employees'
+  | 'payroll';
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -64,6 +65,7 @@ export function Layout({ activeTab, onSelectTab, canViewFinance, children }: Lay
     role === 'Accountant' ||
     role === 'SiteEngineer' ||
     role === 'Storekeeper';
+    const hasFullPayroll = isOwner || role === 'HrAdmin' || role === 'Accountant';
 
   const items: { id: NavTab; label: string; icon: ReactNode; show: boolean }[] = [
     { id: 'projects', label: 'Projects', icon: <Briefcase size={17} />, show: true },
@@ -77,7 +79,9 @@ export function Layout({ activeTab, onSelectTab, canViewFinance, children }: Lay
     { id: 'admin', label: 'Team & Access', icon: <Users size={17} />, show: isOwner },
     { id: 'vendors', label: 'Vendors', icon: <Store size={17} />, show: canViewProcurement },
     { id: 'procurement', label: 'Procurement', icon: <ShoppingCart size={17} />, show: canViewProcurement },
-    { id: 'employees', label: 'Employees & HR', icon: <UserCheck size={17} />, show: canViewEmployees }
+    { id: 'employees', label: 'Employees & HR', icon: <UserCheck size={17} />, show: canViewEmployees },
+    {id: 'payroll',label: hasFullPayroll ? 'Payroll & Payslips' : 'My Payslips',icon: <Wallet size={17}/>,show: true
+}
   ];
 
   return (
